@@ -33,6 +33,10 @@ sprites:
     frames:
     - atlas_id: bluebell_sprite_0
       duration_ms: 250
+  violet_sprite:
+    frames:
+    - atlas_id: violet_sprite_0
+      duration_ms: 250
   hill_sprite:
     frames:
     - atlas_id: hill_sprite_0
