@@ -403,15 +403,15 @@ class SequenceEditorWidget(BoxLayout):
                 "h": ref_frame.get("h", 32),
             }
         else:
-            # Default fallback frame
+            # Default fallback frame; test_hero.png is a 128x128 sheet of 64x64 frames
             new_frame = {
                 "atlas_id": f"{self.sprite_name}_{len(self.frames)}",
                 "duration_ms": 250,
                 "image": "test_hero.png",
                 "x": 0,
                 "y": 0,
-                "w": 32,
-                "h": 32,
+                "w": 64,
+                "h": 64,
             }
 
         self.frames.append(new_frame)
