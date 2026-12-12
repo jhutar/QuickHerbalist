@@ -38,6 +38,7 @@ class GameEntity(Widget):
       on_enter(frame)                  one-shot reaction when overlap with the hero starts
       hero_speed_factor()              hero movement multiplier while overlapping (default 1.0)
       MAGNETIC                         pulled toward the hero by the magnetism potion
+      BEHIND_HERO                      True to draw this entity behind the hero (default: in front)
       done                             set True to be removed after the interaction
     """
 
@@ -46,6 +47,7 @@ class GameEntity(Widget):
     SPAWN_X_MIN = 0
     SPAWN_X_MAX = 100
     MAGNETIC = False
+    BEHIND_HERO = False
 
     def __init__(self, sprite_manager, sprite_name, x, y, **kwargs):
         """Create the entity at (x, y) with the named sprite."""
@@ -162,6 +164,7 @@ class Hill(GameEntity):
     SPAWN_X_MIN = 100
     SPAWN_X_MAX = 300
     SPEED_FACTOR = 0.5
+    BEHIND_HERO = True  # the hero runs on top of the mound
 
     def hero_speed_factor(self):
         """Halve the hero's movement speed while overlapping the hill."""

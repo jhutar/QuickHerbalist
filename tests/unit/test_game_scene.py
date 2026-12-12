@@ -44,8 +44,10 @@ class RealWidget:
         self.children = []
 
     def add_widget(self, child, *args, **kwargs):
-        # Mirror Kivy: new child at index 0 (front of z-order).
-        self.children.insert(0, child)
+        # Mirror Kivy: new child at index 0 (front of z-order) by default;
+        # an explicit index inserts at that children position.
+        index = kwargs.get("index", args[0] if args else 0)
+        self.children.insert(index, child)
 
     def remove_widget(self, child, *args, **kwargs):
         if child in self.children:
@@ -274,6 +276,42 @@ def test_spawn_skipped_when_all_candidates_overlap():
     with _patched_positions(xs, ys):
         view._spawn(0, _spec_for(view, "flower"))
     assert len(view.entities) == 1
+
+
+def test_hill_spawns_behind_hero_other_entities_in_front():
+    """Hills must render behind the hero; other entities stay in front.
+
+    Regression: add_widget defaults to index 0 (front-most in Kivy), so
+    spawned hills used to cover the hero while he ran through them.
+    children[0] is the front-most widget, the hero sits above the
+    background, so a hill must land exactly one slot behind the hero.
+    """
+    from quick_herbalist.core.level_config import EntityDefinition
+
+    level = _make_level(
+        1,
+        entities=(
+            EntityDefinition("flower", "lvl_flower", 1.0),
+            EntityDefinition("stone", "lvl_stone", 3.0, 0.05),
+            EntityDefinition("hill", "lvl_hill", 4.0),
+        ),
+    )
+    profile_manager = MagicMock(active_character_name="herb", next_level_number=lambda: 1)
+    view = GameView(profile_manager, _make_sprite_manager(), [level])
+
+    with _patched_positions([120], [200]):
+        view._spawn(0, _spec_for(view, "hill"))
+    hill = view.entities[-1]
+    assert isinstance(hill, Hill)
+    assert hill.BEHIND_HERO is True
+    assert view.children.index(hill) == view.children.index(view.hero) + 1
+
+    with _patched_positions([120], [100]):
+        view._spawn(0, _spec_for(view, "flower"))
+    flower = view.entities[-1]
+    assert isinstance(flower, Flower)
+    assert flower.BEHIND_HERO is False
+    assert view.children.index(flower) < view.children.index(view.hero)
 
 
 def test_unknown_entity_type_raises():

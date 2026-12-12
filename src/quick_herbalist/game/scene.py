@@ -207,6 +207,8 @@ class GameView(Widget):
         A spawn due while a hint box pauses the run is deferred (re-polled
         until the box closes), never dropped: dropping it would kill the
         whole spawn chain for that entity type for the rest of the run.
+        Entities flagged BEHIND_HERO are inserted below the hero in the
+        widget tree so the hero renders on top of them.
         """
         if not self.active:
             return
@@ -220,7 +222,12 @@ class GameView(Widget):
             logger.warning("No free spawn position for %s, skipping spawn", spec.cls.__name__)
         else:
             entity = spec.cls(self.sprite_manager, spec.sprite, *position)
-            self.add_widget(entity)
+            if entity.BEHIND_HERO:
+                # children[0] is the front-most widget (Kivy); the hero sits
+                # above the background, so index hero+1 is exactly behind it.
+                self.add_widget(entity, index=self.children.index(self.hero) + 1)
+            else:
+                self.add_widget(entity)
             self.entities.append(entity)
 
         if self.active and not self.hint_active:
