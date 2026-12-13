@@ -2,6 +2,7 @@ import os
 
 from kivy.clock import Clock
 from kivy.core.image import Image as CoreImage
+from kivy.graphics import Color, Rectangle
 from kivy.properties import ListProperty, NumericProperty, ObjectProperty
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.button import Button
@@ -23,6 +24,9 @@ class SpritePreviewWidget(BoxLayout):
     # List of dicts: {'atlas_id': str, 'duration_ms': int, 'image': str,
     # 'x': int, 'y': int, 'w': int, 'h': int}
     frames = ListProperty([])
+    # Region-relative [x, y, w, h] hitbox overlaid on the preview;
+    # [] hides the overlay.
+    hitbox = ListProperty([])
 
     def __init__(self, **kwargs):
         """Initialize the widget with zoom controls, scroll view, and animation loop."""
@@ -51,6 +55,11 @@ class SpritePreviewWidget(BoxLayout):
         self.image.size_hint = (None, None)
         self.scroll_view.add_widget(self.image)
         self.add_widget(self.scroll_view)
+
+        # Overlay rect for the sprite hitbox, drawn above the frame texture
+        with self.image.canvas.after:
+            Color(1, 0, 0, 0.5)
+            self.hitbox_rect = Rectangle(pos=(0, 0), size=(0, 0))
 
         # Debug label for currently animated Atlas ID
         self.debug_label = Label(
@@ -95,6 +104,24 @@ class SpritePreviewWidget(BoxLayout):
             self.image.size = (w * self.zoom_level, h * self.zoom_level)
         else:
             self.image.size = (256 * self.zoom_level, 256 * self.zoom_level)
+        self._update_overlay_rect()
+
+    def _update_overlay_rect(self):
+        """Position the hitbox overlay rect over the current frame, scaled by zoom.
+
+        Hitbox coordinates use the same region-relative space as the frame
+        regions (top-left origin), so the rect maps 1:1 onto the preview image.
+        """
+        if len(self.hitbox) != 4:
+            self.hitbox_rect.size = (0, 0)
+            return
+        x, y, w, h = self.hitbox
+        self.hitbox_rect.pos = (x * self.zoom_level, y * self.zoom_level)
+        self.hitbox_rect.size = (w * self.zoom_level, h * self.zoom_level)
+
+    def on_hitbox(self, instance, value):
+        """Property callback: reposition the overlay when the hitbox changes."""
+        self._update_overlay_rect()
 
     @property
     def current_frame_index(self):
@@ -146,6 +173,7 @@ class SpritePreviewWidget(BoxLayout):
 
             self.image.texture = core_img.texture.get_region(x, y, w, h)
             self.image.size = (w * self.zoom_level, h * self.zoom_level)
+            self._update_overlay_rect()
         except Exception:
             self.image.texture = None
 

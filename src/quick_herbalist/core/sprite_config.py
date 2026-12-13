@@ -220,13 +220,35 @@ class SpriteConfig:
         self._remove_atlas_ids(atlas_ids)
         self._save_both()
 
-    def save_sprite_frames(self, sprite_name: str, frames: list[dict]):
+    def save_sprite_frames(self, sprite_name: str, frames: list[dict], hitbox: list = None):
         """Update a sprite's frames from working frame dicts, then persist both files.
 
         Working frame dicts use the resolved schema keys
         {atlas_id, duration_ms, image, x, y, w, h}.
         Old atlas regions no longer referenced are removed.
+
+        An optional hitbox is written verbatim after validation (4 numbers,
+        inside the first frame's region); a malformed hitbox raises ValueError
+        before anything is mutated, so no partial write happens. With no
+        hitbox argument an existing hitbox key is preserved and a sprite
+        without one stays without one.
         """
+        if hitbox is not None:
+            if not frames:
+                raise ValueError(f"Cannot save a hitbox for sprite '{sprite_name}' with no frames")
+            region_w, region_h = frames[0]["w"], frames[0]["h"]
+            if (
+                not isinstance(hitbox, list)
+                or len(hitbox) != 4
+                or not all(isinstance(v, (int, float)) for v in hitbox)
+            ):
+                raise ValueError(f"Invalid hitbox for sprite '{sprite_name}': {hitbox!r}")
+            x, y, w, h = hitbox
+            if x < 0 or y < 0 or x + w > region_w or y + h > region_h:
+                raise ValueError(
+                    f"Hitbox for sprite '{sprite_name}' outside its region: {hitbox!r}"
+                )
+
         old_entry = self.sprites_data["sprites"].get(sprite_name, {})
         old_atlas_ids = {
             f.get("atlas_id") for f in old_entry.get("frames", []) if f.get("atlas_id")
@@ -235,7 +257,9 @@ class SpriteConfig:
 
         yaml_frames = [{"atlas_id": f["atlas_id"], "duration_ms": f["duration_ms"]} for f in frames]
         entry = {"frames": yaml_frames}
-        if "hitbox" in old_entry:
+        if hitbox is not None:
+            entry["hitbox"] = list(hitbox)
+        elif "hitbox" in old_entry:
             entry["hitbox"] = old_entry["hitbox"]
         self.sprites_data["sprites"][sprite_name] = entry
 

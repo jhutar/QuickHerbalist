@@ -477,3 +477,125 @@ def test_save_sprite_frames_without_hitbox_adds_none(config):
         ],
     )
     assert "hitbox" not in config.sprites_data["sprites"]["hero_run"]
+
+
+def _frames_for_hero_run():
+    """Resolved working frame dicts for the hero_run fixture sprite."""
+    return [
+        {
+            "atlas_id": "frame_0",
+            "duration_ms": 100,
+            "image": "hero.png",
+            "x": 0,
+            "y": 0,
+            "w": 32,
+            "h": 32,
+        },
+        {
+            "atlas_id": "frame_1",
+            "duration_ms": 200,
+            "image": "hero.png",
+            "x": 0,
+            "y": 0,
+            "w": 32,
+            "h": 32,
+        },
+    ]
+
+
+def test_save_sprite_frames_round_trip_hitbox(config_files):
+    """Save frames with a hitbox, reload, and resolve the identical hitbox."""
+    yaml_path, atlas_path = config_files
+
+    config = SpriteConfig(yaml_path, atlas_path)
+    config.save_sprite_frames("hero_run", _frames_for_hero_run(), hitbox=[4, 7, 20, 18])
+
+    reloaded = SpriteConfig(yaml_path, atlas_path)
+    assert reloaded.resolve_hitbox("hero_run") == (4, 7, 20, 18)
+    assert reloaded.sprites_data["sprites"]["hero_run"]["hitbox"] == [4, 7, 20, 18]
+
+
+def test_save_sprite_frames_updates_hitbox(config_files):
+    """Saving frames with a new hitbox replaces the previously stored one."""
+    yaml_path, atlas_path = config_files
+    with open(yaml_path, "w", encoding="utf-8") as f:
+        yaml.dump(
+            {
+                "sprites": {
+                    "hero_run": {
+                        "hitbox": [1, 1, 1, 1],
+                        "frames": [{"atlas_id": "frame_0", "duration_ms": 100}],
+                    }
+                }
+            },
+            f,
+        )
+
+    config = SpriteConfig(yaml_path, atlas_path)
+    config.save_sprite_frames(
+        "hero_run",
+        [
+            {
+                "atlas_id": "frame_0",
+                "duration_ms": 100,
+                "image": "hero.png",
+                "x": 0,
+                "y": 0,
+                "w": 32,
+                "h": 32,
+            }
+        ],
+        hitbox=[2, 3, 4, 5],
+    )
+
+    assert config.sprites_data["sprites"]["hero_run"]["hitbox"] == [2, 3, 4, 5]
+
+
+def _file_text(path):
+    """Read a file verbatim for no-partial-write assertions."""
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
+@pytest.mark.parametrize(
+    "hitbox",
+    [
+        [4, 2, 20],  # wrong arity
+        [-1, 0, 20, 10],  # negative offset
+        [0, 0, 40, 10],  # wider than the region
+        [0, 0, 20, 33],  # taller than the region
+        [0, "2", 20, 10],  # non-numeric value
+        "unparsed",  # non-list input
+    ],
+    ids=[
+        "wrong_arity",
+        "negative_offset",
+        "too_wide",
+        "too_tall",
+        "non_numeric",
+        "non_list",
+    ],
+)
+def test_save_sprite_frames_rejects_bad_hitbox_no_partial_write(config_files, hitbox):
+    """A malformed hitbox is rejected on save without touching the files."""
+    yaml_path, atlas_path = config_files
+    config = SpriteConfig(yaml_path, atlas_path)
+    yaml_before = _file_text(yaml_path)
+    atlas_before = _file_text(atlas_path)
+
+    with pytest.raises(ValueError):
+        config.save_sprite_frames("hero_run", _frames_for_hero_run(), hitbox=hitbox)
+
+    assert _file_text(yaml_path) == yaml_before
+    assert _file_text(atlas_path) == atlas_before  # no partial write
+    assert config.sprites_data["sprites"]["hero_run"].get("hitbox") is None
+
+
+def test_save_sprite_frames_rejects_hitbox_without_frames(config_files):
+    """A hitbox cannot be stored for a sprite that has no frames to size it."""
+    yaml_path, atlas_path = config_files
+    config = SpriteConfig(yaml_path, atlas_path)
+    config.create_sprite("empty_sprite")
+
+    with pytest.raises(ValueError, match="no frames"):
+        config.save_sprite_frames("empty_sprite", [], hitbox=[0, 0, 1, 1])
