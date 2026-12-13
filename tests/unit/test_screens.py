@@ -26,6 +26,11 @@ class FakeScreen:
     def __init__(self, **kwargs):
         self.manager = MagicMock()
         self.ids = MagicMock()
+        self._keyboard = None
+
+    def remove_widget(self, widget):
+        """Mirror Kivy Screen: accept widget removal without tracking."""
+        pass
 
 
 kivy_app_module.App = MagicMock()
@@ -321,6 +326,20 @@ def test_game_won_renders_row_per_flower_type():
         call("dandelion_sprite"),
         call("bluebell_sprite"),
     ]
+
+
+def test_game_won_rerender_stops_previous_harvest_sprites():
+    """Re-rendering the harvest rows stops the sprites of the previous render."""
+    app = _make_app(next_level=2)
+    first_sprite = MagicMock()
+    app.sprite_manager.get.side_effect = [first_sprite, MagicMock()]
+
+    screen = GameWonScreen()
+    screen.harvest = {"dandelion_sprite": 1}
+    screen.on_pre_enter()
+    screen.on_pre_enter()
+
+    first_sprite.stop.assert_called_once_with()
 
 
 @pytest.mark.parametrize("screen_cls", [GameWonScreen, GameOverScreen])
@@ -658,6 +677,20 @@ def test_game_screen_esc_goes_to_quit_without_hint():
     screen._on_keyboard_down(None, (27, "escape"), "", ())
 
     assert screen.manager.current == "quit"
+
+
+def test_game_screen_leave_shuts_down_game_view():
+    """Leaving the game screen stops every sprite the run still holds."""
+    from quick_herbalist.screens.game_flow import GameScreen
+
+    screen = GameScreen()
+    view = MagicMock()
+    screen.game_view = view
+
+    screen.on_leave()
+
+    view.stop_game.assert_called_once_with()
+    view.shutdown.assert_called_once_with()
 
 
 def _kv_button_block(kv_text, button_id):

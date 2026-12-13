@@ -38,6 +38,9 @@ class Background(Widget):
         # Retrieve grass texture region from SpriteManager
         grass_sprite = sprite_manager.get(background_sprite)
         grass_texture = grass_sprite.rect.texture
+        # The tile sprite is only needed for its texture; drop it now so it
+        # stops ticking at 100 Hz instead of leaking.
+        grass_sprite.stop()
 
         with self.canvas:
             for r in range(self.rows):
@@ -104,6 +107,7 @@ class Player(Widget):
         cheer = sprite_manager.get("cheer_sprite")
         cheer.pos = self.pos
         cheer.size = self.size
+        self.sprite.stop()
         self.remove_widget(self.sprite)
         self.add_widget(cheer)
         self.sprite = cheer

@@ -86,10 +86,10 @@ class HintBox(Widget):
             Color(*_BG)
             Rectangle(pos=self.bg_rect[:2], size=self.bg_rect[2:4])
 
-        image = sprite_manager.get(sprite_name)
-        image.pos = (BOX_X + 20, BOX_Y + (BOX_H - IMAGE_SIZE) / 2)
-        image.size = (IMAGE_SIZE, IMAGE_SIZE)
-        self.add_widget(image)
+        self.image = sprite_manager.get(sprite_name)
+        self.image.pos = (BOX_X + 20, BOX_Y + (BOX_H - IMAGE_SIZE) / 2)
+        self.image.size = (IMAGE_SIZE, IMAGE_SIZE)
+        self.add_widget(self.image)
 
         self.add_widget(
             Label(
@@ -122,6 +122,10 @@ class HintBox(Widget):
                 pos=self.close_rect[0:2],
             )
         )
+
+    def stop(self):
+        """Stop the hint image sprite's clock tick before the box is dropped."""
+        self.image.stop()
 
     def on_touch_down(self, touch):
         """Close on touch of the cross; swallow all other touches."""

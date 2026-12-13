@@ -29,6 +29,7 @@ class GameScreen(KeyboardScreen):
     def on_leave(self):
         """Stop the game and remove the game view on leave."""
         self.game_view.stop_game()
+        self.game_view.shutdown()
         self.remove_widget(self.game_view)
         super().on_leave()
 
@@ -67,12 +68,17 @@ class GameWonScreen(KeyboardScreen):
         """Render one icon + name + count row per flower type collected this run."""
         app = App.get_running_app()
         box = self.ids.harvest_box
+        # Stop sprites from a previous render before dropping them.
+        for sprite in getattr(self, "_harvest_sprites", []):
+            sprite.stop()
+        self._harvest_sprites = []
         box.clear_widgets()
         for sprite_name, count in self.harvest.items():
             row = BoxLayout(size_hint_y=0, spacing=10)
             sprite = app.sprite_manager.get(sprite_name)
             sprite.size_hint = (None, 1)
             sprite.size = (64, 64)
+            self._harvest_sprites.append(sprite)
             row.add_widget(sprite)
             row.add_widget(
                 Label(text=f"{_(sprite_name)}: {count}", font_size=28, color=(1, 1, 1, 1))

@@ -130,6 +130,7 @@ from quick_herbalist.game import (  # noqa: E402
     ENTITY_TYPES,
     SCREEN_W,
     SPAWN_POSITION_RETRIES,
+    Background,
     EntitySpec,
     Flower,
     GameView,
@@ -1158,3 +1159,71 @@ def test_player_play_cheer_swaps_sprite_and_keeps_geometry():
     assert player.size == size
     assert cheer.pos == pos
     assert cheer.size == size
+
+
+# --- Sprite clock leak: every removal site must stop the dropped sprite ---
+
+
+def test_background_stops_grass_sprite_after_texture_fetch():
+    """Background keeps only the grass texture; the tile sprite must stop ticking."""
+    manager = _make_sprite_manager()
+
+    Background(manager, "lvl_bg")
+
+    manager.get.assert_called_once_with("lvl_bg")
+    manager.get.return_value.stop.assert_called_once_with()
+
+
+def test_culled_entity_sprite_is_stopped():
+    """An off-screen entity's sprite clock tick is stopped when it is culled."""
+    view = _make_game_view()
+    _always_overlap(view, overlap=False)
+    flower = Flower(_make_sprite_manager(), "lvl_flower", -100, 10)
+    view.entities.append(flower)
+
+    view._step_entities(_frame(view))
+
+    assert view.entities == []
+    flower.sprite.stop.assert_called_once_with()
+
+
+def test_closing_hint_box_stops_image_sprite():
+    """Dismissing a hint box stops its image sprite instead of orphaning it."""
+    view = _view_with_hint_mocks()
+    # Fresh manager so the hint image sprite is distinct from hero/background mocks.
+    view.sprite_manager = _make_sprite_manager()
+    stone = Stone(_make_sprite_manager(), "stone_sprite", SCREEN_W - 100, 10)
+    view.entities.append(stone)
+    view._check_hints()
+    box = view._hint_box
+
+    view.on_keyboard_down("escape")
+
+    assert view.hint_active is False
+    box.image.stop.assert_called_once_with()
+
+
+def test_shutdown_stops_hero_and_live_entity_sprites():
+    """shutdown() stops the hero sprite and every still-live entity sprite."""
+    view = _make_game_view()
+    # Fresh manager so hero.sprite is distinct from the background grass mock.
+    view.sprite_manager = _make_sprite_manager()
+    view.hero.sprite = view.sprite_manager.get("hero_sprite")
+    flower = Flower(_make_sprite_manager(), "lvl_flower", 10, 10)
+    view.entities.append(flower)
+
+    view.shutdown()
+
+    view.hero.sprite.stop.assert_called_once_with()
+    flower.sprite.stop.assert_called_once_with()
+    assert view.entities == []
+
+
+def test_play_cheer_stops_swapped_hero_sprite():
+    """The hero->cheer swap stops the outgoing hero sprite's clock tick."""
+    manager, hero, _cheer = _make_cheer_manager()
+    player = Player(manager)
+
+    player.play_cheer(manager)
+
+    hero.stop.assert_called_once_with()

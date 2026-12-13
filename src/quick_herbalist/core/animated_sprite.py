@@ -74,6 +74,18 @@ class AnimatedSprite(Widget):
         self._load_frame(0)
         self._event = Clock.schedule_interval(self.update, 0.01)
 
+    def stop(self):
+        """Cancel the animation clock tick; safe to call more than once.
+
+        The Clock holds a strong reference to the update callback, so a
+        sprite dropped without stop() keeps ticking (and re-decoding frame
+        textures) forever.
+        """
+        if self._event is None:
+            return
+        Clock.unschedule(self._event)
+        self._event = None
+
     @property
     def current_frame_index(self):
         return self.controller.current_frame_index

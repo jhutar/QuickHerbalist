@@ -170,6 +170,17 @@ class GameView(Widget):
             Clock.unschedule(event.callback)
         self._spawn_events = []
 
+    def shutdown(self):
+        """Stop the sprite clock ticks of everything this run still holds.
+
+        Called when the game screen is left; not part of stop_game() because
+        the victory cheer must keep animating after the run stops.
+        """
+        self.hero.sprite.stop()
+        for entity in self.entities:
+            entity.sprite.stop()
+        self.entities = []
+
     def _spawn_position(self, cls):
         """Pick a random spawn position that does not overlap live entities.
 
@@ -248,6 +259,7 @@ class GameView(Widget):
                 entity.on_enter(frame)
             entity.overlapping = now
             if entity.done or entity.is_offscreen:
+                entity.sprite.stop()
                 self.remove_widget(entity)
                 self.entities.remove(entity)
 
@@ -364,6 +376,7 @@ class GameView(Widget):
         """Dismiss the open hint box; open the next queued one or resume the run."""
         if self._hint_box is None:
             return
+        self._hint_box.stop()
         self.remove_widget(self._hint_box)
         self._hint_box = None
         self._open_hint_box()
