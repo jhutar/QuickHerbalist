@@ -129,15 +129,15 @@ class Rock(Stone):
 
 
 class Spider(GameEntity):
-    """Crawling hazard: scrolls at a quarter of world speed and chases the
-    hero vertically; stings (ends the run) on contact."""
+    """Crawling hazard: scrolls slower than the world and chases the hero
+    vertically; stings (ends the run) on contact."""
 
     TYPE = "spider"
     SIZE = (64, 64)
     SPAWN_X_MIN = 50
     SPAWN_X_MAX = 200
-    CHASE_SPEED = 2.0  # px/frame at 60 fps; hero can outrun it
-    SCROLL_FACTOR = 0.25  # scrolls at a share of the world speed
+    CHASE_SPEED = 1.5  # px/frame at 60 fps; hero can outrun it
+    SCROLL_FACTOR = 0.4  # scrolls at a share of the world speed
 
     def move(self, frame):
         """Scroll with the world and steer vertically toward the hero."""
