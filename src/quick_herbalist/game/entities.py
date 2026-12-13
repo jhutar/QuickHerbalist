@@ -133,7 +133,7 @@ class Spider(GameEntity):
     hero vertically; stings (ends the run) on contact."""
 
     TYPE = "spider"
-    SIZE = (32, 32)
+    SIZE = (64, 64)
     SPAWN_X_MIN = 50
     SPAWN_X_MAX = 200
     CHASE_SPEED = 2.0  # px/frame at 60 fps; hero can outrun it

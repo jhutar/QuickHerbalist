@@ -342,7 +342,7 @@ def test_collect_hit_adds_score_and_removes_entity():
 
 @pytest.mark.parametrize(
     ("entity_cls", "expected_size"),
-    [(Stone, (64, 53)), (Rock, (96, 128)), (Spider, (32, 32))],
+    [(Stone, (64, 53)), (Rock, (96, 128)), (Spider, (64, 64))],
     ids=["stone", "rock", "spider"],
 )
 def test_damage_hit_ends_run(entity_cls, expected_size):
