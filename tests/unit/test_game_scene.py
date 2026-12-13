@@ -189,7 +189,7 @@ def _always_overlap(view, overlap=True):
 
 @pytest.mark.parametrize(
     ("entity_cls", "size", "magnetic"),
-    [(Flower, (32, 32), True), (Stone, (64, 53), False)],
+    [(Flower, (64, 64), True), (Stone, (64, 53), False)],
     ids=["flower", "stone"],
 )
 def test_entity_forwards_sprite_manager_and_sprite_name(entity_cls, size, magnetic):
@@ -630,13 +630,13 @@ def test_magnet_pull_at_edge_of_radius(tick, expected_pull):
     view = _make_effect_view()
     px, py = view.hero.pos
     center_x, center_y = px + view.hero.size[0] / 2, py + view.hero.size[1] / 2
-    flower = Flower(_make_sprite_manager(), "lvl_flower", center_x + 100 - 16, center_y - 16)
+    flower = Flower(_make_sprite_manager(), "lvl_flower", center_x + 100 - 32, center_y - 32)
     view.entities = [flower]
 
     _magnet(view).tick(tick)
     assert flower.pos == (
-        pytest.approx(center_x + 100 - expected_pull - 16),
-        pytest.approx(center_y - 16),
+        pytest.approx(center_x + 100 - expected_pull - 32),
+        pytest.approx(center_y - 32),
     )
 
 
@@ -646,14 +646,14 @@ def test_magnet_pulls_near_flower_fast_and_vertically():
     px, py = view.hero.pos
     center_x, center_y = px + view.hero.size[0] / 2, py + view.hero.size[1] / 2
 
-    near = Flower(_make_sprite_manager(), "lvl_flower", center_x + 50 - 16, center_y - 16)
-    below = Flower(_make_sprite_manager(), "lvl_flower", center_x - 16, center_y + 60 - 16)
+    near = Flower(_make_sprite_manager(), "lvl_flower", center_x + 50 - 32, center_y - 32)
+    below = Flower(_make_sprite_manager(), "lvl_flower", center_x - 32, center_y + 60 - 32)
     view.entities = [near, below]
 
     _magnet(view).tick(1.0)
     # dist 50 -> speed 5.5 left; dist 60 -> speed 4.6 up
-    assert near.pos[0] == pytest.approx(center_x + 50 - 5.5 - 16)
-    assert below.pos[1] == pytest.approx(center_y + 60 - 4.6 - 16)
+    assert near.pos[0] == pytest.approx(center_x + 50 - 5.5 - 32)
+    assert below.pos[1] == pytest.approx(center_y + 60 - 4.6 - 32)
 
 
 def test_magnet_ignores_non_magnetic_entities_and_far_flowers():
@@ -661,12 +661,12 @@ def test_magnet_ignores_non_magnetic_entities_and_far_flowers():
     view = _make_effect_view()
     px, py = view.hero.pos
     center_x, center_y = px + view.hero.size[0] / 2, py + view.hero.size[1] / 2
-    far = Flower(_make_sprite_manager(), "lvl_flower", center_x + 150 - 16, center_y - 16)
+    far = Flower(_make_sprite_manager(), "lvl_flower", center_x + 150 - 32, center_y - 32)
     stone = Stone(_make_sprite_manager(), "lvl_stone", center_x + 50 - 32, center_y - 53)
     view.entities = [far, stone]
 
     _magnet(view).tick(1.0)
-    assert far.pos == (center_x + 150 - 16, center_y - 16)
+    assert far.pos == (center_x + 150 - 32, center_y - 32)
     assert stone.pos == (center_x + 50 - 32, center_y - 53)
 
 

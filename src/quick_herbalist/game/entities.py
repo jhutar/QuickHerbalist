@@ -96,7 +96,7 @@ class Flower(GameEntity):
     """Flower object collected for score and the run harvest."""
 
     TYPE = "flower"
-    SIZE = (32, 32)
+    SIZE = (64, 64)
     SPAWN_X_MIN = 50
     SPAWN_X_MAX = 200
     MAGNETIC = True

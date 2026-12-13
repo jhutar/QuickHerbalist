@@ -42,7 +42,7 @@ levels:
     max_speed: 18.0
     entities:
       - type: flower
-        sprite: bluebell_sprite
+        sprite: violet_sprite
         interval: 0.8
       - type: stone
         sprite: stone_sprite

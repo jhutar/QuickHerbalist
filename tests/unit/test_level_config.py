@@ -16,6 +16,7 @@ SPRITE_NAMES = {
     "grass_sprite",
     "dandelion_sprite",
     "bluebell_sprite",
+    "violet_sprite",
     "stone_sprite",
     "hill_sprite",
     "spider_sprite",

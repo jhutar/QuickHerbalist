@@ -58,8 +58,8 @@ class Player(Widget):
     def __init__(self, sprite_manager, **kwargs):
         """Initialize player with hero sprite from the given SpriteManager."""
         super().__init__(**kwargs)
-        self.size = (64, 64)
-        self.pos = (SCREEN_W // 8 - 32, SCREEN_H // 2 - 32)
+        self.size = (128, 128)
+        self.pos = (SCREEN_W // 8 - 64, SCREEN_H // 2 - 64)
 
         self.sprite = sprite_manager.get("hero_sprite")
         self.sprite.pos = self.pos
