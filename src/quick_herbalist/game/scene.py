@@ -191,15 +191,11 @@ class GameView(Widget):
 
     @staticmethod
     def _rects_overlap(a_pos, a_size, b):
-        """Return True if the (pos, size) rectangle overlaps widget b's rectangle."""
+        """Return True if the (pos, size) rectangle overlaps b's hitbox rectangle."""
         ax, ay = a_pos
-        bx, by = b.pos
-        return (
-            ax < bx + b.size[0]
-            and ax + a_size[0] > bx
-            and ay < by + b.size[1]
-            and ay + a_size[1] > by
-        )
+        aw, ah = a_size
+        bx, by, bw, bh = b.hitbox_rect
+        return ax < bx + bw and ax + aw > bx and ay < by + bh and ay + ah > by
 
     def _spawn(self, dt, spec):
         """Spawn one entity of the given type at a free position, then reschedule.
@@ -244,9 +240,10 @@ class GameView(Widget):
 
     def _step_entities(self, frame):
         """Advance all live entities: move, detect overlap, resolve, cull."""
+        hero_hx, hero_hy, hero_hw, hero_hh = self.hero.hitbox_rect
         for entity in self.entities[:]:
             entity.move(frame)
-            now = self._rects_overlap(self.hero.pos, self.hero.size, entity)
+            now = self._rects_overlap((hero_hx, hero_hy), (hero_hw, hero_hh), entity)
             if now and not entity.overlapping:
                 entity.on_enter(frame)
             entity.overlapping = now

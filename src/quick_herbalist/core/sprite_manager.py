@@ -26,3 +26,7 @@ class SpriteManager:
         """Build an AnimatedSprite from frames resolved for the given name."""
         frames = self.config.resolve_frames(sprite_name)
         return AnimatedSprite(sprite_name, frames)
+
+    def hitbox(self, sprite_name: str) -> tuple:
+        """Return the sprite's region-relative hitbox (x, y, w, h)."""
+        return self.config.resolve_hitbox(sprite_name)

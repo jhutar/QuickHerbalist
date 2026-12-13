@@ -102,6 +102,30 @@ class SpriteConfig:
             )
         return resolved
 
+    def resolve_hitbox(self, sprite_name: str) -> tuple:
+        """Resolve a sprite's hitbox as a region-relative (x, y, w, h) tuple.
+
+        A sprite without a hitbox key resolves to its full first-frame region
+        (backward compatible). Raises ValueError on a missing sprite, empty
+        frames, or a malformed hitbox (wrong arity, negative, or outside the
+        sprite's first-frame region).
+        """
+        frames = self.resolve_frames(sprite_name)
+        hitbox = self.sprites_data["sprites"][sprite_name].get("hitbox")
+        if hitbox is None:
+            return (0, 0, frames[0]["w"], frames[0]["h"])
+        region_w, region_h = frames[0]["w"], frames[0]["h"]
+        if (
+            not isinstance(hitbox, list)
+            or len(hitbox) != 4
+            or not all(isinstance(v, (int, float)) for v in hitbox)
+        ):
+            raise ValueError(f"Invalid hitbox for sprite '{sprite_name}': {hitbox!r}")
+        x, y, w, h = hitbox
+        if x < 0 or y < 0 or x + w > region_w or y + h > region_h:
+            raise ValueError(f"Hitbox for sprite '{sprite_name}' outside its region: {hitbox!r}")
+        return (x, y, w, h)
+
     @staticmethod
     def validate(yaml_path: str, atlas_path: str) -> bool:
         """Validate consistency between a sprites YAML and an atlas file.
@@ -117,6 +141,7 @@ class SpriteConfig:
             return False
 
         all_atlas_ids = set()
+        atlas_rects = {}
         for _image, regions in atlas_data.items():
             if not isinstance(regions, dict):
                 continue
@@ -131,6 +156,7 @@ class SpriteConfig:
                     pass
                 else:
                     return False
+                atlas_rects[region_id] = rect
                 all_atlas_ids.add(region_id)
 
         sprites = yaml_data.get("sprites", {})
@@ -152,6 +178,23 @@ class SpriteConfig:
                 duration = frame.get("duration_ms")
                 if not isinstance(duration, (int, float)) or duration <= 0:
                     return False
+
+            hitbox = sprite_data.get("hitbox")
+            if hitbox is None:
+                continue
+            if (
+                not isinstance(hitbox, list)
+                or len(hitbox) != 4
+                or not all(isinstance(v, (int, float)) for v in hitbox)
+            ):
+                return False
+            if frames:
+                first_rect = atlas_rects.get(frames[0].get("atlas_id"))
+                if isinstance(first_rect, list):
+                    x, y, w, h = hitbox
+                    region_w, region_h = first_rect[2], first_rect[3]
+                    if x < 0 or y < 0 or x + w > region_w or y + h > region_h:
+                        return False
 
         return True
 
@@ -191,7 +234,10 @@ class SpriteConfig:
         self._remove_atlas_ids(old_atlas_ids)
 
         yaml_frames = [{"atlas_id": f["atlas_id"], "duration_ms": f["duration_ms"]} for f in frames]
-        self.sprites_data["sprites"][sprite_name] = {"frames": yaml_frames}
+        entry = {"frames": yaml_frames}
+        if "hitbox" in old_entry:
+            entry["hitbox"] = old_entry["hitbox"]
+        self.sprites_data["sprites"][sprite_name] = entry
 
         for frame in frames:
             self.atlas_data.setdefault(frame["image"], {})[frame["atlas_id"]] = [

@@ -74,6 +74,68 @@ def test_resolve_frames_success(config):
     ]
 
 
+def test_resolve_hitbox_explicit(config_files):
+    """A sprite with a hitbox key resolves it region-relative."""
+    yaml_path, atlas_path = config_files
+    with open(yaml_path, "w", encoding="utf-8") as f:
+        yaml.dump(
+            {
+                "sprites": {
+                    "hero_run": {
+                        "hitbox": [4, 2, 20, 10],
+                        "frames": [{"atlas_id": "frame_0", "duration_ms": 100}],
+                    }
+                }
+            },
+            f,
+        )
+    config = SpriteConfig(yaml_path, atlas_path)
+
+    assert config.resolve_hitbox("hero_run") == (4, 2, 20, 10)
+
+
+def test_resolve_hitbox_defaults_to_full_region(config):
+    """A sprite without a hitbox resolves to its full first-frame region."""
+    assert config.resolve_hitbox("hero_run") == (0, 0, 32, 32)
+
+
+@pytest.mark.parametrize(
+    ("hitbox", "expected_error"),
+    [
+        ([4, 2, 20], "Invalid hitbox"),  # wrong arity
+        ([-1, 0, 20, 10], "outside its region"),  # negative offset
+        ([0, 0, 40, 10], "outside its region"),  # wider than the region
+        ([0, 0, 20, 33], "outside its region"),  # taller than the region
+    ],
+    ids=["wrong_arity", "negative_offset", "too_wide", "too_tall"],
+)
+def test_resolve_hitbox_malformed_raises(config_files, hitbox, expected_error):
+    """A malformed hitbox fails fast at resolve time, never silently."""
+    yaml_path, atlas_path = config_files
+    with open(yaml_path, "w", encoding="utf-8") as f:
+        yaml.dump(
+            {
+                "sprites": {
+                    "hero_run": {
+                        "hitbox": hitbox,
+                        "frames": [{"atlas_id": "frame_0", "duration_ms": 100}],
+                    }
+                }
+            },
+            f,
+        )
+    config = SpriteConfig(yaml_path, atlas_path)
+
+    with pytest.raises(ValueError, match=expected_error):
+        config.resolve_hitbox("hero_run")
+
+
+def test_resolve_hitbox_unknown_sprite_raises(config):
+    """A hitbox for a missing sprite raises, like resolve_frames."""
+    with pytest.raises(ValueError, match="not found"):
+        config.resolve_hitbox("non_existent")
+
+
 @pytest.mark.parametrize(
     ("sprite", "yaml_data", "atlas_data", "expected_error"),
     [
@@ -202,6 +264,58 @@ def temp_assets_dir(tmp_path):
             {"img.png": {"reg1": [0, -1, 32, 32]}},
             False,
         ),
+        # valid hitbox inside the region
+        (
+            {
+                "sprites": {
+                    "hero": {
+                        "hitbox": [1, 1, 30, 30],
+                        "frames": [{"atlas_id": "reg1", "duration_ms": 100}],
+                    }
+                }
+            },
+            {"img.png": {"reg1": [0, 0, 32, 32]}},
+            True,
+        ),
+        # hitbox with the wrong arity
+        (
+            {
+                "sprites": {
+                    "hero": {
+                        "hitbox": [1, 1, 30],
+                        "frames": [{"atlas_id": "reg1", "duration_ms": 100}],
+                    }
+                }
+            },
+            {"img.png": {"reg1": [0, 0, 32, 32]}},
+            False,
+        ),
+        # hitbox with a negative offset
+        (
+            {
+                "sprites": {
+                    "hero": {
+                        "hitbox": [0, -1, 32, 32],
+                        "frames": [{"atlas_id": "reg1", "duration_ms": 100}],
+                    }
+                }
+            },
+            {"img.png": {"reg1": [0, 0, 32, 32]}},
+            False,
+        ),
+        # hitbox extending past the region edge
+        (
+            {
+                "sprites": {
+                    "hero": {
+                        "hitbox": [0, 0, 33, 32],
+                        "frames": [{"atlas_id": "reg1", "duration_ms": 100}],
+                    }
+                }
+            },
+            {"img.png": {"reg1": [0, 0, 32, 32]}},
+            False,
+        ),
     ],
     ids=[
         "success",
@@ -213,6 +327,10 @@ def temp_assets_dir(tmp_path):
         "frame_missing_duration_ms",
         "invalid_duration",
         "invalid_atlas_rect",
+        "valid_hitbox",
+        "hitbox_wrong_arity",
+        "hitbox_negative_offset",
+        "hitbox_outside_region",
     ],
 )
 def test_validate_outcome(temp_assets_dir, yaml_data, atlas_data, expected):
@@ -304,3 +422,58 @@ def test_save_sprite_frames_removes_old_atlas_ids(config):
     # Old frame_0/frame_1 regions and their image are gone
     assert "hero.png" not in config.atlas_data
     assert config.atlas_data["other.png"]["brand_new"] == [5, 6, 10, 12]
+
+
+def test_save_sprite_frames_preserves_hitbox(config_files):
+    """Saving frames must not drop the sprite's hitbox key."""
+    yaml_path, atlas_path = config_files
+    with open(yaml_path, "w", encoding="utf-8") as f:
+        yaml.dump(
+            {
+                "sprites": {
+                    "hero_run": {
+                        "hitbox": [2, 3, 4, 5],
+                        "frames": [{"atlas_id": "frame_0", "duration_ms": 100}],
+                    }
+                }
+            },
+            f,
+        )
+    config = SpriteConfig(yaml_path, atlas_path)
+    frames = [
+        {
+            "atlas_id": "frame_0",
+            "duration_ms": 100,
+            "image": "hero.png",
+            "x": 0,
+            "y": 0,
+            "w": 32,
+            "h": 32,
+        },
+    ]
+
+    config.save_sprite_frames("hero_run", frames)
+
+    with open(yaml_path, encoding="utf-8") as f:
+        saved = yaml.safe_load(f)
+    assert saved["sprites"]["hero_run"]["hitbox"] == [2, 3, 4, 5]
+    assert saved["sprites"]["hero_run"]["frames"] == [{"atlas_id": "frame_0", "duration_ms": 100}]
+
+
+def test_save_sprite_frames_without_hitbox_adds_none(config):
+    """A sprite without a hitbox stays without one after saving frames."""
+    config.save_sprite_frames(
+        "hero_run",
+        [
+            {
+                "atlas_id": "frame_0",
+                "duration_ms": 100,
+                "image": "hero.png",
+                "x": 0,
+                "y": 0,
+                "w": 32,
+                "h": 32,
+            }
+        ],
+    )
+    assert "hitbox" not in config.sprites_data["sprites"]["hero_run"]

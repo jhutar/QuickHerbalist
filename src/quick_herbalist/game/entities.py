@@ -14,7 +14,7 @@ from dataclasses import dataclass
 
 from kivy.uix.widget import Widget
 
-from quick_herbalist.game.widgets import SCREEN_H
+from quick_herbalist.game.widgets import SCREEN_H, scaled_hitbox
 from quick_herbalist.game_rules import GameRules
 
 
@@ -64,7 +64,15 @@ class GameEntity(Widget):
         self.sprite.size = self.size
         self.add_widget(self.sprite)
 
+        self._hitbox = scaled_hitbox(sprite_manager, sprite_name, self.size, self.sprite)
+
         self.bind(pos=self.update_sprite_pos)
+
+    @property
+    def hitbox_rect(self):
+        """World-space collision box: entity pos + the scaled sprite hitbox."""
+        x, y, w, h = self._hitbox
+        return (self.x + x, self.y + y, w, h)
 
     @classmethod
     def random_spawn_y(cls):

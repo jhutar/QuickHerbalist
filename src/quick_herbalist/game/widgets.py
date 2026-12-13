@@ -8,6 +8,20 @@ SCREEN_W = 800
 SCREEN_H = 600
 
 
+def scaled_hitbox(sprite_manager, sprite_name: str, widget_size: tuple, sprite) -> tuple:
+    """Scale a sprite's region-relative hitbox into widget coordinates.
+
+    The widget stretches the sprite's first region to widget_size, so the
+    hitbox offsets and size scale by widget_size / region_size.
+    Returns the scaled (x, y, w, h) offsets relative to the widget pos.
+    """
+    region_w, region_h = sprite.frames_data[0]["w"], sprite.frames_data[0]["h"]
+    hx, hy, hw, hh = sprite_manager.hitbox(sprite_name)
+    scale_x = widget_size[0] / region_w
+    scale_y = widget_size[1] / region_h
+    return (hx * scale_x, hy * scale_y, hw * scale_x, hh * scale_y)
+
+
 class Background(Widget):
     """Animated background with scrolling tiles."""
 
@@ -66,7 +80,15 @@ class Player(Widget):
         self.sprite.size = self.size
         self.add_widget(self.sprite)
 
+        self._hitbox = scaled_hitbox(sprite_manager, "hero_sprite", self.size, self.sprite)
+
         self.bind(pos=self.update_sprite_pos)
+
+    @property
+    def hitbox_rect(self):
+        """World-space collision box: player pos + the scaled hero hitbox."""
+        x, y, w, h = self._hitbox
+        return (self.x + x, self.y + y, w, h)
 
     def update_sprite_pos(self, *args):
         """Sync sprite position with widget position."""

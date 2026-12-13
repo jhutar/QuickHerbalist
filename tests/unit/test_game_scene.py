@@ -134,6 +134,7 @@ from quick_herbalist.game import (  # noqa: E402
     Flower,
     GameView,
     Hill,
+    Player,
     Rock,
     SpawnPacer,
     Spider,
@@ -146,6 +147,9 @@ from quick_herbalist.game.hints import _BG, ENTITY_HINTS, HintBox, hint_text  # 
 def _make_sprite_manager():
     sprite_manager = MagicMock()
     sprite_manager.get.return_value = MagicMock()
+    # Default sprite: 64x64 regions, full-region hitbox (backward compatible).
+    sprite_manager.get.return_value.frames_data = [{"w": 64, "h": 64}]
+    sprite_manager.hitbox.return_value = (0, 0, 64, 64)
     return sprite_manager
 
 
@@ -216,6 +220,77 @@ def test_entity_scrolls_with_world_by_default():
     # game_speed 3.0 px/frame at start_speed 3.0; entity stays on screen.
     assert flower.x == 100 - 3.0
     assert view.entities == [flower]
+
+
+# --- Per-sprite hitboxes: scaling, margins, collision rects ---
+
+
+def _hero_sprite_manager():
+    """Sprite manager handing out hero-like 128x128 sprites with an inset hitbox."""
+    sprite_manager = _make_sprite_manager()
+    sprite_manager.hitbox.return_value = (17, 0, 93, 128)
+    sprite_manager.get.return_value.frames_data = [{"w": 128, "h": 128}]
+    return sprite_manager
+
+
+def test_player_hitbox_uses_sprite_hitbox():
+    """Player hitbox = pos + the hero sprite's region hitbox (128x128 region)."""
+    player = Player(_hero_sprite_manager())
+
+    assert player.hitbox_rect == (player.x + 17, player.y, 93, 128)
+
+
+@pytest.mark.parametrize(
+    ("entity_cls", "sprites", "hitbox", "region", "expected"),
+    [
+        (Spider, "spider_sprite", (4, 1, 55, 62), (64, 64), (104, 51, 55, 62)),
+        (Stone, "stone_sprite", (0, 0, 64, 64), (64, 64), (100, 50, 64, 53)),
+        (Rock, "rock_sprite", (0, 0, 64, 64), (64, 64), (100, 50, 96, 128)),
+    ],
+    ids=["spider_inset", "stone_full_scaled_y", "rock_full_stretched"],
+)
+def test_entity_hitbox_rect_scaled(entity_cls, sprites, hitbox, region, expected):
+    """Entity hitbox = pos + hitbox scaled by widget_size / region_size."""
+    sprite_manager = _make_sprite_manager()
+    sprite_manager.hitbox.return_value = hitbox
+    sprite_manager.get.return_value.frames_data = [{"w": region[0], "h": region[1]}]
+
+    entity = entity_cls(sprite_manager, sprites, 100, 50)
+
+    assert entity.hitbox_rect == expected
+
+
+def test_margin_only_overlap_does_not_collide():
+    """Units overlapping only in the hero's transparent margin do NOT collide."""
+    hero = Player(_hero_sprite_manager())  # full rect 36..164, hitbox 53..146
+    stone = Stone(_make_sprite_manager(), "lvl_stone", hero.x + hero.width - 17, hero.y)
+
+    hx, hy, hw, hh = hero.hitbox_rect
+
+    # Sanity: the full widget rects overlap (the transparent right margin).
+    assert hero.x < stone.x + stone.width and hero.x + hero.width > stone.x
+    # The hitboxes do not overlap -> no collision.
+    assert GameView._rects_overlap((hx, hy), (hw, hh), stone) is False
+
+    # One pixel further in, the hitboxes overlap -> collision.
+    stone.x -= 2
+    assert GameView._rects_overlap((hx, hy), (hw, hh), stone) is True
+
+
+def test_entity_margin_only_overlap_does_not_collide():
+    """Overlap confined to an entity's transparent margin does NOT collide."""
+    hero = Player(_hero_sprite_manager())
+    spider_manager = _make_sprite_manager()
+    spider_manager.hitbox.return_value = (4, 1, 55, 62)
+    spider_manager.get.return_value.frames_data = [{"w": 64, "h": 64}]
+    hx, hy, hw, hh = hero.hitbox_rect  # (53, 236, 93, 128)
+    # Spider hitbox starts 4px right of its pos: place it so its hitbox just
+    # touches the hero hitbox's right edge (spider pos = hero_right - 4).
+    spider = Spider(spider_manager, "spider_sprite", hx + hw - 4, hy)
+
+    assert GameView._rects_overlap((hx, hy), (hw, hh), spider) is False
+    spider.x -= 1
+    assert GameView._rects_overlap((hx, hy), (hw, hh), spider) is True
 
 
 # --- Spawning: free-position retries, per-spec widget/sprite ---

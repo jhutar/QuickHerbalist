@@ -1,5 +1,6 @@
 sprites:
   hero_sprite:
+    hitbox: [17, 0, 93, 128]
     frames:
     - atlas_id: hero_frame_0
       duration_ms: 100
@@ -14,38 +15,47 @@ sprites:
     - atlas_id: hero_frame_5
       duration_ms: 100
   stone_sprite:
+    hitbox: [0, 0, 64, 64]
     frames:
     - atlas_id: stone_sprite_0
       duration_ms: 250
   dandelion_sprite:
+    hitbox: [0, 0, 64, 64]
     frames:
     - atlas_id: dandelion_sprite_0
       duration_ms: 250
   grass_sprite:
+    hitbox: [0, 0, 128, 128]
     frames:
     - atlas_id: grass_sprite_0
       duration_ms: 250
   background_desert_sprite:
+    hitbox: [0, 0, 128, 128]
     frames:
     - atlas_id: background_desert_sprite_0
       duration_ms: 250
   background_ice_sprite:
+    hitbox: [0, 0, 128, 128]
     frames:
     - atlas_id: background_ice_sprite_0
       duration_ms: 250
   bluebell_sprite:
+    hitbox: [0, 0, 64, 64]
     frames:
     - atlas_id: bluebell_sprite_0
       duration_ms: 250
   violet_sprite:
+    hitbox: [1, 0, 63, 64]
     frames:
     - atlas_id: violet_sprite_0
       duration_ms: 250
   hill_sprite:
+    hitbox: [1, 0, 63, 32]
     frames:
     - atlas_id: hill_sprite_0
       duration_ms: 250
   spider_sprite:
+    hitbox: [4, 1, 55, 62]
     frames:
     - atlas_id: spider_sprite_0
       duration_ms: 100
@@ -62,6 +72,7 @@ sprites:
   # Placeholder sprite reusing an existing atlas tile until dedicated art
   # lands (see docs/add_new_sprite.md); swap the atlas_id to update the art.
   rock_sprite:
+    hitbox: [0, 0, 64, 64]
     frames:
     - atlas_id: stone_sprite_0
       duration_ms: 250
