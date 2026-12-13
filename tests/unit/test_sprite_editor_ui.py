@@ -47,6 +47,9 @@ class StringProperty(MockProperty):
 class MockWidget:
     def __init__(self, **kwargs):
         self.children = []
+        # Canvas for graphics instructions (Color/Rectangle etc.); MagicMock
+        # auto-attributes make "with canvas.after:" and rect.pos= no-ops.
+        self.canvas = MagicMock()
         for k, v in kwargs.items():
             setattr(self, k, v)
 
@@ -443,3 +446,120 @@ def test_sequence_editor_reorder_frames():
     editor.move_frame_down(1)
     assert editor.frames[1]["atlas_id"] == "frame_2"
     assert editor.frames[2]["atlas_id"] == "frame_0"
+
+
+def test_sequence_editor_load_hitbox_shows_fields():
+    """load_hitbox fills the four hitbox inputs and the hitbox property."""
+    editor = SequenceEditorWidget()
+    editor.load_hitbox([4, 7, 20, 18])
+
+    assert editor.hitbox_x_input.text == "4"
+    assert editor.hitbox_y_input.text == "7"
+    assert editor.hitbox_w_input.text == "20"
+    assert editor.hitbox_h_input.text == "18"
+    assert editor.hitbox == [4, 7, 20, 18]
+
+
+def test_sequence_editor_load_hitbox_empty_clears_fields():
+    """An unresolvable hitbox (empty list) clears the input fields."""
+    editor = SequenceEditorWidget()
+    editor.load_hitbox([1, 2, 3, 4])
+    editor.load_hitbox([])
+
+    assert editor.hitbox == []
+    assert editor.hitbox_x_input.text == ""
+    assert editor.hitbox_y_input.text == ""
+    assert editor.hitbox_w_input.text == ""
+    assert editor.hitbox_h_input.text == ""
+
+
+def test_sequence_editor_hitbox_edit_parses_and_notifies():
+    """Editing a hitbox field parses all four values and fires the callback."""
+    editor = SequenceEditorWidget()
+    sent = []
+    editor.hitbox_changed_callback = lambda hitbox: sent.append(list(hitbox))
+
+    editor.hitbox_x_input.text = "4"
+    editor.hitbox_y_input.text = "7"
+    editor.hitbox_w_input.text = "20"
+    editor.hitbox_h_input.text = "18"
+
+    editor._on_hitbox_changed(None, None)
+
+    assert editor.hitbox == [4, 7, 20, 18]
+    assert sent == [[4, 7, 20, 18]]
+
+
+def test_save_sequence_passes_hitbox_to_callback():
+    """Save Sprite sends (sprite_name, frames, hitbox) to the save callback."""
+    saved = []
+    editor = SequenceEditorWidget()
+    editor.sprite_name = "hero_run"
+    editor.save_callback = lambda name, frames, hitbox: saved.append(
+        (name, list(frames), list(hitbox))
+    )
+    editor.load_hitbox([4, 7, 20, 18])
+    editor.frames = [
+        {
+            "atlas_id": "frame_0",
+            "duration_ms": 100,
+            "image": "hero.png",
+            "x": 0,
+            "y": 0,
+            "w": 32,
+            "h": 32,
+        }
+    ]
+
+    editor.save_sequence(None)
+
+    assert len(saved) == 1
+    assert saved[0][0] == "hero_run"
+    assert saved[0][1][0]["atlas_id"] == "frame_0"
+    assert saved[0][2] == [4, 7, 20, 18]
+
+
+def test_main_layout_save_hitbox_round_trip(mock_get_asset_path):
+    """Edit + Save + reload preserves the hitbox exactly through SpriteConfig."""
+    yaml_path, atlas_path = mock_get_asset_path
+    with patch("quick_herbalist.tools.sprite_editor.ui.main_layout.get_asset_path") as mock_gap:
+        mock_gap.side_effect = lambda filename: yaml_path if "yaml" in filename else atlas_path
+
+        layout = SpriteEditorMainLayout()
+        layout.select_sprite("hero_run")
+
+        # Sprite has no hitbox yet -> full-region default shown
+        assert layout.editor.hitbox == [0, 0, 32, 32]
+
+        # Edit the hitbox and save via the editor's Save Sprite button path
+        layout.editor.load_hitbox([5, 6, 7, 8])
+        layout.editor.save_sequence(None)
+
+        with open(yaml_path) as f:
+            yaml_data = yaml.safe_load(f)
+        assert yaml_data["sprites"]["hero_run"]["hitbox"] == [5, 6, 7, 8]
+
+        # Reload the sprite: editor and preview show the saved hitbox
+        layout.select_sprite("hero_run")
+        assert layout.editor.hitbox == [5, 6, 7, 8]
+        assert layout.preview.hitbox == [5, 6, 7, 8]
+        assert layout.editor.hitbox_x_input.text == "5"
+        assert layout.editor.hitbox_h_input.text == "8"
+
+
+def test_preview_overlay_rect_tracks_hitbox():
+    """The preview overlay rect is positioned from the hitbox scaled by zoom."""
+    preview = SpritePreviewWidget()
+    preview.hitbox = [4, 7, 20, 18]
+
+    assert preview.hitbox_rect.pos == (4 * preview.zoom_level, 7 * preview.zoom_level)
+    assert preview.hitbox_rect.size == (20 * preview.zoom_level, 18 * preview.zoom_level)
+
+    preview.zoom_level = 2.0
+    preview._update_overlay_rect()
+    assert preview.hitbox_rect.pos == (8, 14)
+    assert preview.hitbox_rect.size == (40, 36)
+
+    # Empty hitbox hides the overlay
+    preview.hitbox = []
+    assert preview.hitbox_rect.size == (0, 0)

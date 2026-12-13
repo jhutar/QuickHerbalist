@@ -310,9 +310,13 @@ class SequenceEditorWidget(BoxLayout):
     # List of dicts: {'atlas_id': str, 'duration_ms': int, 'image': str,
     # 'x': int, 'y': int, 'w': int, 'h': int}
     frames = ListProperty([])
+    # Region-relative [x, y, w, h] hitbox for the whole sprite, same space
+    # as the frame regions; [] means 'not resolved'.
+    hitbox = ListProperty([])
     sprite_name = StringProperty("")
     save_callback = ObjectProperty(None)
     frames_changed_callback = ObjectProperty(None)
+    hitbox_changed_callback = ObjectProperty(None)
 
     def __init__(self, **kwargs):
         super().__init__(orientation="vertical", **kwargs)
@@ -324,6 +328,33 @@ class SequenceEditorWidget(BoxLayout):
             text="Frame Sequence Editor", size_hint_y=None, height="40dp", bold=True
         )
         self.add_widget(self.title_label)
+
+        # Sprite-level hitbox (region-relative X/Y/W/H), independent of frames
+        hitbox_box = BoxLayout(orientation="horizontal", size_hint_y=None, height="35dp", spacing=5)
+        hitbox_box.add_widget(Label(text="Hitbox:", size_hint_x=0.2, bold=True))
+        self.hitbox_x_input = SelectableTextInput(
+            text="", multiline=False, input_filter="int", size_hint_x=0.15
+        )
+        self.hitbox_x_input.bind(text=self._on_hitbox_changed)
+        hitbox_box.add_widget(self.hitbox_x_input)
+        self.hitbox_y_input = SelectableTextInput(
+            text="", multiline=False, input_filter="int", size_hint_x=0.15
+        )
+        self.hitbox_y_input.bind(text=self._on_hitbox_changed)
+        hitbox_box.add_widget(self.hitbox_y_input)
+        self.hitbox_w_input = SelectableTextInput(
+            text="", multiline=False, input_filter="int", size_hint_x=0.15
+        )
+        self.hitbox_w_input.bind(text=self._on_hitbox_changed)
+        hitbox_box.add_widget(self.hitbox_w_input)
+        self.hitbox_h_input = SelectableTextInput(
+            text="", multiline=False, input_filter="int", size_hint_x=0.15
+        )
+        self.hitbox_h_input.bind(text=self._on_hitbox_changed)
+        hitbox_box.add_widget(self.hitbox_h_input)
+        hint = Label(text="X Y W H", size_hint_x=0.2)
+        hitbox_box.add_widget(hint)
+        self.add_widget(hitbox_box)
 
         # ScrollView for frame cards list
         self.scroll_view = ScrollView()
@@ -347,6 +378,45 @@ class SequenceEditorWidget(BoxLayout):
     def set_sprite_name(self, name):
         self.sprite_name = name
         self.title_label.text = f"Frame Sequence Editor: {name}"
+
+    def load_hitbox(self, hitbox):
+        """Show a region-relative [x, y, w, h] hitbox in the input fields.
+
+        An empty list clears the fields (sprite has no resolvable hitbox).
+        """
+        hitbox = list(hitbox) if hitbox else []
+        inputs = [
+            self.hitbox_x_input,
+            self.hitbox_y_input,
+            self.hitbox_w_input,
+            self.hitbox_h_input,
+        ]
+        for i, text_input in enumerate(inputs):
+            text_input.text = str(hitbox[i]) if len(hitbox) == 4 else ""
+        self.hitbox = hitbox
+
+    def _on_hitbox_changed(self, instance, text):
+        """Parse the four hitbox fields into self.hitbox and notify listeners."""
+        self.hitbox = [self._parse_int_or_zero(i.text) for i in self._hitbox_inputs()]
+        if self.hitbox_changed_callback:
+            self.hitbox_changed_callback(list(self.hitbox))
+
+    def _hitbox_inputs(self):
+        """Return the four hitbox text inputs in X/Y/W/H order."""
+        return [
+            self.hitbox_x_input,
+            self.hitbox_y_input,
+            self.hitbox_w_input,
+            self.hitbox_h_input,
+        ]
+
+    @staticmethod
+    def _parse_int_or_zero(text):
+        """Parse a text input as int, falling back to 0 on garbage/empty."""
+        try:
+            return int(text)
+        except ValueError:
+            return 0
 
     def load_frames(self, frames):
         self.frames = frames
@@ -468,4 +538,4 @@ class SequenceEditorWidget(BoxLayout):
 
     def save_sequence(self, instance, touch=None):
         if self.save_callback:
-            self.save_callback(self.sprite_name, self.frames)
+            self.save_callback(self.sprite_name, self.frames, list(self.hitbox))

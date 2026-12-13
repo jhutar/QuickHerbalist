@@ -39,6 +39,15 @@ Either edit the two files by hand or use the sprite editor GUI
 (`python -m quick_herbalist.tools.sprite_editor`), which writes both files and
 validates consistency on save.
 
+## Hitbox
+
+A sprite may carry an optional region-relative `hitbox: [x, y, w, h]`
+key; missing hitbox resolves to the full first-frame region at load time.
+The sprite editor shows it as a X/Y/W/H field block and draws it as an
+overlay rect on the preview. Save rejects an out-of-region or malformed
+hitbox without writing anything, and a save round-trips the hitbox
+unchanged.
+
 ## Bounding boxes
 
 Frames usually have transparent margins. Before defining a sprite, trim

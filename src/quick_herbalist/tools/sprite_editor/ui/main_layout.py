@@ -68,6 +68,7 @@ class SpriteEditorMainLayout(BoxLayout):
         self.editor = SequenceEditorWidget(
             save_callback=self.on_save_callback,
             frames_changed_callback=self.on_frames_changed,
+            hitbox_changed_callback=self.on_hitbox_changed,
             size_hint_x=0.5,
         )
         self.add_widget(self.editor)
@@ -101,8 +102,23 @@ class SpriteEditorMainLayout(BoxLayout):
 
         self.editor.set_sprite_name(name)
         self.editor.load_frames(frames)
+
+        # Resolve the sprite-level hitbox (full region when the sprite has
+        # none); an unresolvable sprite leaves the hitbox fields empty.
+        try:
+            hitbox = self.config.resolve_hitbox(name)
+        except ValueError:
+            hitbox = []
+        self.editor.load_hitbox(hitbox)
+
         self.preview.sprite_name = name
         self.preview.frames = frames
+        self.preview.hitbox = list(hitbox)
+
+    def on_hitbox_changed(self, hitbox):
+        """Push hitbox edits to the preview widget's overlay rect."""
+        self.preview.hitbox = list(hitbox)
+        self.preview.force_refresh()
 
     def on_frames_changed(self, updated_frames):
         """Push updated frames to the preview widget when editor changes."""
@@ -131,18 +147,20 @@ class SpriteEditorMainLayout(BoxLayout):
         self.selected_sprite = ""
         self.editor.set_sprite_name("")
         self.editor.load_frames([])
+        self.editor.load_hitbox([])
         self.preview.sprite_name = ""
         self.preview.frames = []
+        self.preview.hitbox = []
         self._populate_sprite_list()
 
-    def on_save_callback(self, sprite_name, frames):
-        """Persist frames back to yaml/atlas via the core SpriteConfig module."""
+    def on_save_callback(self, sprite_name, frames, hitbox=None):
+        """Persist frames and hitbox back to yaml/atlas via the core SpriteConfig module."""
         if not sprite_name:
             print("No sprite name specified. Cannot save.")
             return
 
         try:
-            self.config.save_sprite_frames(sprite_name, frames)
+            self.config.save_sprite_frames(sprite_name, frames, hitbox)
             print(f"Successfully saved sprite '{sprite_name}' via SpriteConfig")
             self.select_sprite(sprite_name)
         except Exception as e:
