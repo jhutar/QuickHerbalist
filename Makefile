@@ -42,5 +42,7 @@ test:
 	uv run quick-herbalist --help >/dev/null
 	@echo "==> Checking help for manage-sprites..."
 	uv run manage-sprites --help >/dev/null
+	@echo "==> Checking help for inspect-sprites..."
+	uv run inspect-sprites --help >/dev/null
 	@echo "==> Running pytest..."
 	uv run pytest -v

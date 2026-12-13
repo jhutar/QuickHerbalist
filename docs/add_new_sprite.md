@@ -39,6 +39,19 @@ Either edit the two files by hand or use the sprite editor GUI
 (`python -m quick_herbalist.tools.sprite_editor`), which writes both files and
 validates consistency on save.
 
+## Bounding boxes
+
+Frames usually have transparent margins. Before defining a sprite, trim
+regions to the actual content: run
+
+```bash
+uv run inspect-sprites --frame-size 64x64 assets/hero.png
+```
+
+and follow the recipe in [`docs/sprite_bounding_box.md`](sprite_bounding_box.md)
+to turn the tool's per-frame tight boxes into atlas regions that keep an
+animation centered and jitter-free.
+
 ## Verify
 
 `SpriteConfig.validate(sprites.yaml, sprites.atlas)` must return `True`

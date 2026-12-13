@@ -15,12 +15,14 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "pillow>=13.0.0",
     "pyinstaller>=6.0",
     "pyinstaller-hooks-contrib>=2025.0",
     "pytest>=8.0",
 ]
 
 [project.scripts]
+inspect-sprites = "quick_herbalist.tools.sprite_inspect:main"
 manage-sprites = "quick_herbalist.tools.sprite_editor:main"
 quick-herbalist = "quick_herbalist.app:main"
 
