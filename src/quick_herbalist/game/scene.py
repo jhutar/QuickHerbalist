@@ -407,7 +407,12 @@ class GameView(Widget):
         app.root.current = "game_over"
 
     def game_won(self):
-        """Handle win: stop game, persist the per-sprite harvest, show win screen."""
+        """Handle win: persist harvest, play the hero cheer, then show the win screen.
+
+        The profile is saved before the celebration so a mid-cheer failure
+        never loses the win; the screen switch is delayed until the cheer
+        animation finished playing.
+        """
         self.stop_game()
         try:
             self.profile_manager.complete_level()
@@ -415,7 +420,14 @@ class GameView(Widget):
                 self.profile_manager.add_flowers(sprite, count)
         except Exception as e:
             logger.error("Failed to save profile on win: %s", e)
+        self.hero.play_cheer(self.sprite_manager)
+        Clock.schedule_once(self._show_won_screen, self.sprite_manager.duration("cheer_sprite"))
+
+    def _show_won_screen(self, dt):
+        """Switch to the win screen once the cheer finished; no-op if the run was left."""
         app = App.get_running_app()
+        if app.root.current != "game":
+            return
         won_screen = app.root.get_screen("game_won")
         won_screen.score = self.rules.score
         won_screen.harvest = dict(self.rules.harvest)

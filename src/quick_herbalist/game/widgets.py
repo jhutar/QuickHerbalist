@@ -94,6 +94,21 @@ class Player(Widget):
         """Sync sprite position with widget position."""
         self.sprite.pos = self.pos
 
+    def play_cheer(self, sprite_manager):
+        """Swap the hero sprite to the victory cheer animation, keeping pos/size.
+
+        The cheer sprite is a placeholder reusing the hero frames; the hitbox
+        is recomputed from the cheer sprite so dedicated art later gets the
+        right collision box automatically.
+        """
+        cheer = sprite_manager.get("cheer_sprite")
+        cheer.pos = self.pos
+        cheer.size = self.size
+        self.remove_widget(self.sprite)
+        self.add_widget(cheer)
+        self.sprite = cheer
+        self._hitbox = scaled_hitbox(sprite_manager, "cheer_sprite", self.size, cheer)
+
     def animate(self, dt):
         """Handle player animation (stub)."""
         # Frame animation is handled autonomously by AnimatedSprite

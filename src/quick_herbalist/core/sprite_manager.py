@@ -30,3 +30,8 @@ class SpriteManager:
     def hitbox(self, sprite_name: str) -> tuple:
         """Return the sprite's region-relative hitbox (x, y, w, h)."""
         return self.config.resolve_hitbox(sprite_name)
+
+    def duration(self, sprite_name: str) -> float:
+        """Return the sprite's full playback time in seconds (one loop)."""
+        frames = self.config.resolve_frames(sprite_name)
+        return sum(frame["duration_ms"] for frame in frames) / 1000.0

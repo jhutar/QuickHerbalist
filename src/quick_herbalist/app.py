@@ -10,7 +10,7 @@ Config.set("graphics", "height", "600")
 Config.set("graphics", "resizable", "0")
 
 from kivy.app import App  # noqa: E402
-from kivy.uix.screenmanager import ScreenManager  # noqa: E402
+from kivy.uix.screenmanager import FadeTransition, ScreenManager  # noqa: E402
 
 from quick_herbalist.core.config_parser import get_asset_path  # noqa: E402
 from quick_herbalist.core.level_config import LevelConfigError, load_levels  # noqa: E402
@@ -60,6 +60,10 @@ class QuickHerbalistApp(App):
             raise SystemExit(str(e)) from e
 
         sm = ScreenManager()
+        # Fade between screens: the default slide would show the whole game
+        # world moving sideways at the exact moment the run stops, feeding the
+        # motion aftereffect of the long uniform scroll.
+        sm.transition = FadeTransition()
         sm.add_widget(MenuScreen(name="menu"))
         sm.add_widget(NewCharacterScreen(name="new_character"))
         sm.add_widget(LoadCharacterScreen(name="load_character"))

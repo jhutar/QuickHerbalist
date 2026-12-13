@@ -127,6 +127,21 @@ def test_animated_sprite_update(dummy_configs):
     assert sprite.current_frame_index == 0
 
 
+def test_sprite_manager_duration_sums_frame_times(dummy_configs):
+    """duration() returns the full loop time: sum of frame durations in seconds."""
+    yaml_path, atlas_path = dummy_configs
+    sm = SpriteManager(yaml_path, atlas_path)
+    assert sm.duration("hero_run") == 0.2  # two 100 ms frames
+
+
+def test_sprite_manager_duration_unknown_sprite_raises(dummy_configs):
+    """duration() of an unknown sprite fails fast, like get()."""
+    yaml_path, atlas_path = dummy_configs
+    sm = SpriteManager(yaml_path, atlas_path)
+    with pytest.raises(ValueError, match="not found"):
+        sm.duration("non_existent")
+
+
 def test_sprite_manager_default_paths(monkeypatch):
     from unittest.mock import patch
 

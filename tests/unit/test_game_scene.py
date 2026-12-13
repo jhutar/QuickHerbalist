@@ -1053,3 +1053,108 @@ def test_hud_labels_added_as_children():
     assert hud.distance_label in hud.children
     assert hud.effect_label in hud.children
     assert hud.char_label in hud.children
+
+
+# --- Victory cheer + run-end switch timing ---
+
+
+def _make_cheer_manager():
+    """Sprite manager handing out distinct hero and cheer sprites."""
+    sprite_manager = _make_sprite_manager()
+    hero = MagicMock()
+    hero.frames_data = [{"w": 64, "h": 64}]
+    cheer = MagicMock()
+    cheer.frames_data = [{"w": 64, "h": 64}]
+    sprite_manager.get.side_effect = lambda name: cheer if name == "cheer_sprite" else hero
+    sprite_manager.duration.return_value = 0.9
+    return sprite_manager, hero, cheer
+
+
+def _cheer_view():
+    """Build a GameView with cheer-capable mocks and an app rooted at 'game'."""
+    app = MagicMock()
+    app.root.current = "game"
+    kivy_app_module.App.get_running_app.return_value = app
+    manager, hero, cheer = _make_cheer_manager()
+    view = GameView(
+        MagicMock(active_character_name="herb", next_level_number=lambda: 1),
+        manager,
+        [_make_level(1)],
+    )
+    return view, app, hero, cheer
+
+
+def test_game_won_saves_profile_then_delays_switch_for_cheer():
+    """Win: profile saved immediately, hero cheers, switch waits the cheer length."""
+    view, app, _hero, cheer = _cheer_view()
+    view.rules.score = 7
+    view.rules.harvest = {"bluebell_sprite": 3}
+    kivy_clock_module.Clock.reset_mock()
+
+    view.game_won()
+
+    # Profile persisted before any screen switch.
+    view.profile_manager.complete_level.assert_called_once_with()
+    view.profile_manager.add_flowers.assert_called_once_with("bluebell_sprite", 3)
+    # Hero swapped to the cheer animation.
+    assert view.hero.sprite is cheer
+    # Switch not executed yet; scheduled at the full cheer length.
+    assert app.root.current == "game"
+    calls = kivy_clock_module.Clock.schedule_once.call_args_list
+    assert len(calls) == 1
+    callback, delay = calls[0].args
+    assert delay == 0.9
+
+    callback(0.0)
+
+    assert app.root.current == "game_won"
+    won_screen = app.root.get_screen("game_won")
+    assert won_screen.score == 7
+    assert won_screen.harvest == {"bluebell_sprite": 3}
+
+
+def test_game_won_switch_noop_when_run_left_during_cheer():
+    """Leaving the run mid-cheer must not yank the player to game_won later."""
+    view, app, _hero, _cheer = _cheer_view()
+    kivy_clock_module.Clock.reset_mock()
+    view.game_won()
+    callback = kivy_clock_module.Clock.schedule_once.call_args.args[0]
+
+    app.root.current = "quit"  # player interrupted the celebration
+    callback(0.0)
+
+    assert app.root.current == "quit"
+
+
+def test_game_over_switches_immediately_without_cheer():
+    """Game over: no cheer, no delay, and no scheduled switch."""
+    view, app, hero, _cheer = _cheer_view()
+    view.rules.score = 3
+    view.rules.distance = 12.5
+    kivy_clock_module.Clock.reset_mock()
+
+    view.game_over()
+
+    assert app.root.current == "game_over"
+    go_screen = app.root.get_screen("game_over")
+    assert go_screen.score == 3
+    assert go_screen.distance == 12.5
+    kivy_clock_module.Clock.schedule_once.assert_not_called()
+    assert view.hero.sprite is hero  # still the plain hero sprite
+
+
+def test_player_play_cheer_swaps_sprite_and_keeps_geometry():
+    """The cheer swaps the child sprite without moving or resizing the hero."""
+    manager, hero, cheer = _make_cheer_manager()
+    player = Player(manager)
+    pos, size = player.pos, player.size
+
+    player.play_cheer(manager)
+
+    assert player.sprite is cheer
+    assert hero not in player.children
+    assert cheer in player.children
+    assert player.pos == pos
+    assert player.size == size
+    assert cheer.pos == pos
+    assert cheer.size == size
