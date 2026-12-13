@@ -1,5 +1,6 @@
 """Tests for quick_herbalist.tools.sprite_inspect."""
 
+import argparse
 import json
 
 import pytest
@@ -31,7 +32,8 @@ def make_image(path, size, rects):
 
 def test_tight_box_and_counts(tmp_path):
     image = make_image(
-        tmp_path / "sprite.png", (64, 64),
+        tmp_path / "sprite.png",
+        (64, 64),
         [{"x": 8, "y": 10, "w": 32, "h": 24, "alpha": 255}],
     )
     result = analyze(str(image))
@@ -53,7 +55,8 @@ def test_fully_transparent_frame(tmp_path):
 
 def test_alpha_threshold(tmp_path):
     image = make_image(
-        tmp_path / "faint.png", (32, 32),
+        tmp_path / "faint.png",
+        (32, 32),
         [
             {"x": 2, "y": 2, "w": 10, "h": 10, "alpha": 100},
             {"x": 20, "y": 20, "w": 10, "h": 10, "alpha": 200},
@@ -69,7 +72,8 @@ def test_alpha_threshold(tmp_path):
 
 def test_region_offsets_are_region_relative(tmp_path):
     image = make_image(
-        tmp_path / "positioned.png", (128, 128),
+        tmp_path / "positioned.png",
+        (128, 128),
         [{"x": 70, "y": 60, "w": 20, "h": 20, "alpha": 255}],
     )
     result = analyze(str(image), region=(64, 0, 64, 128))
@@ -82,12 +86,16 @@ def test_region_offsets_are_region_relative(tmp_path):
 
 def test_frame_grid_splits_row_major(tmp_path):
     image = make_image(
-        tmp_path / "sheet.png", (64, 64),
+        tmp_path / "sheet.png",
+        (64, 64),
         [{"x": 34, "y": 4, "w": 10, "h": 10, "alpha": 255}],
     )
     result = analyze(str(image), frame_size=(32, 32))
     assert [f["region"] for f in result["frames"]] == [
-        [0, 0, 32, 32], [32, 0, 32, 32], [0, 32, 32, 32], [32, 32, 32, 32],
+        [0, 0, 32, 32],
+        [32, 0, 32, 32],
+        [0, 32, 32, 32],
+        [32, 32, 32, 32],
     ]
     second = result["frames"][1]
     assert second["tight_box"] == [2, 4, 10, 10]
@@ -96,7 +104,8 @@ def test_frame_grid_splits_row_major(tmp_path):
 
 def test_json_output(tmp_path, capsys):
     image = make_image(
-        tmp_path / "sprite.png", (16, 16),
+        tmp_path / "sprite.png",
+        (16, 16),
         [{"x": 5, "y": 5, "w": 6, "h": 6, "alpha": 255}],
     )
     assert main([str(image), "--json"]) == 0
@@ -109,7 +118,8 @@ def test_json_output(tmp_path, capsys):
 
 def test_text_output_nonzero_only(tmp_path, capsys):
     image = make_image(
-        tmp_path / "sprite.png", (16, 16),
+        tmp_path / "sprite.png",
+        (16, 16),
         [{"x": 5, "y": 5, "w": 6, "h": 6, "alpha": 255}],
     )
     assert main([str(image), "--nonzero-only"]) == 0
@@ -130,13 +140,13 @@ def test_main_errors(tmp_path, capsys):
 
 
 def test_parse_errors():
-    with pytest.raises(Exception):
+    with pytest.raises(argparse.ArgumentTypeError):
         parse_dim("abc")
-    with pytest.raises(Exception):
+    with pytest.raises(argparse.ArgumentTypeError):
         parse_dim("2")
-    with pytest.raises(Exception):
+    with pytest.raises(argparse.ArgumentTypeError):
         parse_region("1,2")
-    with pytest.raises(Exception):
+    with pytest.raises(argparse.ArgumentTypeError):
         parse_region("1,2,0,3")
 
 
@@ -147,7 +157,8 @@ def test_build_frames_whole_image():
 
 def test_analyze_frames_counts_match(tmp_path):
     image = make_image(
-        tmp_path / "sprite.png", (8, 8),
+        tmp_path / "sprite.png",
+        (8, 8),
         [{"x": 1, "y": 2, "w": 3, "h": 4, "alpha": 255}],
     )
     alpha = Image.open(image).convert("RGBA").getchannel("A").tobytes()
@@ -157,6 +168,6 @@ def test_analyze_frames_counts_match(tmp_path):
     assert sum(frame["col_counts"]) == 12
     assert frame["row_counts"] == [0, 0, 3, 3, 3, 3, 0, 0]
     assert frame["col_counts"] == [0, 4, 4, 4, 0, 0, 0, 0]
-    assert format_text({"image_size": [8, 8], "image": "x.png", "alpha_threshold": 0, "frames": [frame]})[0] == (
-        "x.png: 8x8, alpha threshold 0"
-    )
+    assert format_text(
+        {"image_size": [8, 8], "image": "x.png", "alpha_threshold": 0, "frames": [frame]}
+    )[0] == ("x.png: 8x8, alpha threshold 0")

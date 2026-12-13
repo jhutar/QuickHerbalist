@@ -123,7 +123,9 @@ def analyze_frames(
                 if c > max_c:
                     max_c = c
                 max_r = r
-        tight_box = [min_c, min_r, max_c - min_c + 1, max_r - min_r + 1] if min_r is not None else None
+        tight_box = (
+            [min_c, min_r, max_c - min_c + 1, max_r - min_r + 1] if min_r is not None else None
+        )
         results.append(
             {
                 "index": frame["index"],
@@ -165,9 +167,7 @@ def _counts_line(prefix: str, counts: list[int], nonzero_only: bool) -> str:
 def format_text(result: dict, nonzero_only: bool = False) -> list[str]:
     """Render an analyze() result as human-readable lines."""
     size = result["image_size"]
-    lines = [
-        f"{result['image']}: {size[0]}x{size[1]}, alpha threshold {result['alpha_threshold']}"
-    ]
+    lines = [f"{result['image']}: {size[0]}x{size[1]}, alpha threshold {result['alpha_threshold']}"]
     for frame in result["frames"]:
         region = frame["region"]
         lines.append(
@@ -192,19 +192,27 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("image", help="path to the image file (PNG, JPEG, ...)")
     target = parser.add_mutually_exclusive_group()
     target.add_argument(
-        "--frame-size", metavar="WxH", type=parse_dim,
+        "--frame-size",
+        metavar="WxH",
+        type=parse_dim,
         help="split the image into a grid of WxH frames, row-major",
     )
     target.add_argument(
-        "--region", metavar="X,Y,W,H", type=parse_region,
+        "--region",
+        metavar="X,Y,W,H",
+        type=parse_region,
         help="inspect one sub-rectangle instead of the whole image",
     )
     parser.add_argument(
-        "--alpha-threshold", metavar="N", type=int, default=0,
+        "--alpha-threshold",
+        metavar="N",
+        type=int,
+        default=0,
         help="alpha values <= N count as transparent (default: 0)",
     )
     parser.add_argument(
-        "--nonzero-only", action="store_true",
+        "--nonzero-only",
+        action="store_true",
         help="text output: show only rows/columns that contain visible pixels",
     )
     parser.add_argument("--json", action="store_true", help="print machine-readable JSON")
