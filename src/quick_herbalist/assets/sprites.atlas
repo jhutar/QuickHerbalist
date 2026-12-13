@@ -101,9 +101,39 @@
       32
     ]
   },
-  "spider.png": {
+  "spider Walking Forward.png": {
     "spider_sprite_0": [
       0,
+      0,
+      64,
+      64
+    ],
+    "spider_sprite_1": [
+      64,
+      0,
+      64,
+      64
+    ],
+    "spider_sprite_2": [
+      128,
+      0,
+      64,
+      64
+    ],
+    "spider_sprite_3": [
+      192,
+      0,
+      64,
+      64
+    ],
+    "spider_sprite_4": [
+      256,
+      0,
+      64,
+      64
+    ],
+    "spider_sprite_5": [
+      320,
       0,
       64,
       64
