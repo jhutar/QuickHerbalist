@@ -195,6 +195,26 @@ def test_cheer_sprite_uses_dedicated_art_not_hero_frames():
     assert all(not atlas_id.startswith("hero_frame_") for atlas_id in cheer_ids)
 
 
+def test_atlas_images_carry_alpha_channel():
+    """Every atlas image must be RGBA: palette-mode PNGs render opaque in Kivy.
+
+    Regression: hero-collecting.png shipped as palette (P) mode and its
+    background showed up solid in-game despite a transparent palette index.
+    """
+    import json
+
+    from PIL import Image
+
+    from quick_herbalist.core.config_parser import get_asset_path
+
+    with open(get_asset_path("sprites.atlas")) as fh:
+        atlas = json.load(fh)
+    assert atlas, "atlas must list at least one image"
+    for image_name in atlas:
+        with Image.open(get_asset_path(image_name)) as image:
+            assert image.mode == "RGBA", f"{image_name} is {image.mode}, must be RGBA"
+
+
 def test_animated_sprite_keeps_widget_size_on_frame_reload(dummy_configs):
     """Frame reloads must not clobber a caller-set widget size; the rect follows it."""
     yaml_path, atlas_path = dummy_configs
