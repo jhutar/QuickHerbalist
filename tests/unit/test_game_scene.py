@@ -1227,3 +1227,118 @@ def test_play_cheer_stops_swapped_hero_sprite():
     player.play_cheer(manager)
 
     hero.stop.assert_called_once_with()
+
+
+# --- Once-off collecting animation on flower pick ---
+
+
+def _make_collect_manager():
+    """Sprite manager handing out distinct hero and collecting sprites."""
+    sprite_manager = _make_sprite_manager()
+    hero = MagicMock()
+    hero.frames_data = [{"w": 128, "h": 128}]
+    collect = MagicMock()
+    collect.frames_data = [{"w": 128, "h": 128}]
+    sprite_manager.get.side_effect = lambda name: collect if name == "collecting_sprite" else hero
+    sprite_manager.duration.return_value = 0.6
+    return sprite_manager, hero, collect
+
+
+def test_player_play_collect_swaps_sprite_and_keeps_geometry():
+    """The pick swaps the child sprite without moving or resizing the hero."""
+    manager, hero, collect = _make_collect_manager()
+    player = Player(manager)
+    pos, size = player.pos, player.size
+    kivy_clock_module.Clock.reset_mock()
+
+    player.play_collect()
+
+    assert player.sprite is collect
+    assert hero not in player.children
+    assert collect in player.children
+    assert player.pos == pos
+    assert player.size == size
+    assert collect.pos == pos
+    assert collect.size == size
+    # Swap-back scheduled after the full collecting loop.
+    callback, delay = kivy_clock_module.Clock.schedule_once.call_args.args
+    assert delay == 0.6
+    assert callback == player._return_to_run
+    # Outgoing run sprite stopped (clock leak rule).
+    hero.stop.assert_called_once_with()
+
+
+def test_play_collect_return_swaps_back_to_run_sprite():
+    """After one loop the hero returns to the run animation, stopping collect."""
+    manager, hero, collect = _make_collect_manager()
+    player = Player(manager)
+
+    player.play_collect()
+    callback = kivy_clock_module.Clock.schedule_once.call_args.args[0]
+    kivy_clock_module.Clock.reset_mock()
+
+    callback(None)
+
+    assert player.sprite is hero  # fresh hero sprite swapped back in
+    assert hero in player.children
+    assert collect not in player.children
+    assert player._collect_return_event is None
+    collect.stop.assert_called_once_with()
+    kivy_clock_module.Clock.schedule_once.assert_not_called()
+
+
+def test_play_collect_repick_cancels_previous_return():
+    """Re-picking mid-animation cancels the pending return and restarts."""
+    manager, hero, collect = _make_collect_manager()
+    player = Player(manager)
+
+    player.play_collect()
+    first = player._collect_return_event
+    kivy_clock_module.Clock.reset_mock()
+
+    player.play_collect()
+
+    assert player.sprite is collect
+    kivy_clock_module.Clock.unschedule.assert_called_once_with(first)
+    # The old return event was cancelled and a fresh one scheduled.
+    kivy_clock_module.Clock.schedule_once.assert_called_once()
+    collect.stop.assert_called_once_with()  # outgoing collect sprite stopped
+
+
+def test_collect_hit_plays_collecting_animation_once():
+    """Picking a flower swaps the hero to the once-off collecting animation."""
+    manager, hero, collect = _make_collect_manager()
+    view = GameView(
+        MagicMock(active_character_name="herb", next_level_number=lambda: 1),
+        manager,
+        [_make_level(1)],
+    )
+    kivy_clock_module.Clock.reset_mock()
+    _always_overlap(view)
+    flower = Flower(_make_sprite_manager(), "lvl_flower", 10, 10)
+    view.entities.append(flower)
+
+    view._step_entities(_frame(view))
+
+    assert view.rules.score == 1
+    assert view.hero.sprite is collect
+    assert view.entities == []
+    manager.get.assert_any_call("collecting_sprite")
+
+
+def test_stop_game_cancels_pending_collect_return():
+    """stop_game cancels a pending collect swap-back (win/game-over/quit)."""
+    manager, hero, collect = _make_collect_manager()
+    view = GameView(
+        MagicMock(active_character_name="herb", next_level_number=lambda: 1),
+        manager,
+        [_make_level(1)],
+    )
+    kivy_clock_module.Clock.reset_mock()
+    view.hero.play_collect()
+    event = view.hero._collect_return_event
+
+    view.stop_game()
+
+    kivy_clock_module.Clock.unschedule.assert_any_call(event)
+    assert view.hero._collect_return_event is None

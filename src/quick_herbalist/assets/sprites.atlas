@@ -63,6 +63,44 @@
       128
     ]
   },
+  "hero-collecting.png": {
+    "collecting_sprite_0": [
+      0,
+      0,
+      128,
+      128
+    ],
+    "collecting_sprite_1": [
+      128,
+      0,
+      128,
+      128
+    ],
+    "collecting_sprite_2": [
+      256,
+      0,
+      128,
+      128
+    ],
+    "collecting_sprite_3": [
+      384,
+      0,
+      128,
+      128
+    ],
+    "collecting_sprite_4": [
+      512,
+      0,
+      128,
+      128
+    ],
+    "collecting_sprite_5": [
+      640,
+      0,
+      128,
+      128
+    ]
+  },
   "dandelion.png": {
     "dandelion_sprite_0": [
       0,

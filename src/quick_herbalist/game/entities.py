@@ -110,8 +110,10 @@ class Flower(GameEntity):
     MAGNETIC = True
 
     def on_enter(self, frame):
-        """Score the flower, add it to the harvest, and despawn it."""
+        """Score the flower, add it to the harvest, play the picking
+        animation once, and despawn it."""
         frame.rules.on_collected(self.sprite_name)
+        frame.hero.play_collect()
         self.done = True
 
 

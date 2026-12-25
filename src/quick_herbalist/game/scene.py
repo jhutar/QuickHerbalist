@@ -163,6 +163,7 @@ class GameView(Widget):
     def stop_game(self):
         """Stop the game loop, all spawn timers, and any open hint box."""
         self.active = False
+        self.hero.cancel_collect()
         self._close_hint_box()
         self._hint_queue = []
         Clock.unschedule(self.update)

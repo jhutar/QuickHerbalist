@@ -1,5 +1,6 @@
 """Scene widgets: scrolling background and the player hero."""
 
+from kivy.clock import Clock
 from kivy.graphics import Rectangle
 from kivy.uix.widget import Widget
 
@@ -75,6 +76,7 @@ class Player(Widget):
     def __init__(self, sprite_manager, **kwargs):
         """Initialize player with hero sprite from the given SpriteManager."""
         super().__init__(**kwargs)
+        self.sprite_manager = sprite_manager
         self.size = (128, 128)
         self.pos = (SCREEN_W // 8 - 64, SCREEN_H // 2 - 64)
 
@@ -84,6 +86,7 @@ class Player(Widget):
         self.add_widget(self.sprite)
 
         self._hitbox = scaled_hitbox(sprite_manager, "hero_sprite", self.size, self.sprite)
+        self._collect_return_event = None
 
         self.bind(pos=self.update_sprite_pos)
 
@@ -111,6 +114,44 @@ class Player(Widget):
         self.add_widget(cheer)
         self.sprite = cheer
         self._hitbox = scaled_hitbox(sprite_manager, "cheer_sprite", self.size, cheer)
+
+    def play_collect(self):
+        """Swap the hero to the once-off picking animation for one full loop.
+
+        The collecting sprite restarts at frame 0; after its full playback
+        time a fresh run sprite is swapped back in (a hard cut, stitching is
+        intentionally not handled). Re-picking mid-animation cancels the
+        pending return and restarts from the first frame. The hitbox is
+        intentionally left untouched so collisions do not change mid-run.
+        """
+        self.cancel_collect()
+        collect = self.sprite_manager.get("collecting_sprite")
+        collect.pos = self.pos
+        collect.size = self.size
+        self.sprite.stop()
+        self.remove_widget(self.sprite)
+        self.add_widget(collect)
+        self.sprite = collect
+        self._collect_return_event = Clock.schedule_once(
+            self._return_to_run, self.sprite_manager.duration("collecting_sprite")
+        )
+
+    def _return_to_run(self, dt):
+        """Swap the collecting sprite back to a fresh run sprite after one loop."""
+        self._collect_return_event = None
+        run = self.sprite_manager.get("hero_sprite")
+        run.pos = self.pos
+        run.size = self.size
+        self.sprite.stop()
+        self.remove_widget(self.sprite)
+        self.add_widget(run)
+        self.sprite = run
+
+    def cancel_collect(self):
+        """Cancel a pending collect swap-back; safe when none is scheduled."""
+        if self._collect_return_event is not None:
+            Clock.unschedule(self._collect_return_event)
+            self._collect_return_event = None
 
     def animate(self, dt):
         """Handle player animation (stub)."""
