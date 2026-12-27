@@ -36,11 +36,13 @@ class MenuScreen(KeyboardScreen):
         self.ids.locale_hint_lbl.text = ""
 
     def _on_locale_selected(self):
-        """Persist the selected locale and show the restart-to-apply hint."""
+        """Persist a changed locale and show the restart-to-apply hint."""
         app = App.get_running_app()
-        app.profile_manager.settings["locale"] = _OPTION_TO_LOCALE.get(
-            self.ids.locale_options.value, "system"
-        )
+        new_locale = _OPTION_TO_LOCALE.get(self.ids.locale_options.value, "system")
+        current_locale = app.profile_manager.settings.get("locale", "system")
+        if new_locale == current_locale:
+            return
+        app.profile_manager.settings["locale"] = new_locale
         app.profile_manager.save_config()
         self.ids.locale_hint_lbl.text = _("Restart the game to apply language changes.")
 

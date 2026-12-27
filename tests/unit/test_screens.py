@@ -225,6 +225,38 @@ def test_main_menu_locale_selection_persists_and_hints_restart():
     assert screen.ids.locale_hint_lbl.text == "Restart the game to apply language changes."
 
 
+def test_main_menu_locale_reselect_same_value_skips_save_and_hint():
+    """Picking the already saved locale must not save or show the restart hint."""
+    app = _make_app()
+    app.profile_manager.settings = {"locale": "cs"}
+    app.profile_manager.save_config.reset_mock()
+
+    screen = MenuScreen()
+    screen.on_pre_enter()
+    screen.ids.locale_options.value = "CS"
+    screen._on_locale_selected()
+
+    assert app.profile_manager.settings["locale"] == "cs"
+    app.profile_manager.save_config.assert_not_called()
+    assert screen.ids.locale_hint_lbl.text == ""
+
+
+def test_main_menu_locale_select_default_system_skips_save_and_hint():
+    """Picking SYS when locale is unset is a no-op."""
+    app = _make_app()
+    app.profile_manager.settings = {}
+    app.profile_manager.save_config.reset_mock()
+
+    screen = MenuScreen()
+    screen.on_pre_enter()
+    screen.ids.locale_options.value = "SYS"
+    screen._on_locale_selected()
+
+    assert "locale" not in app.profile_manager.settings
+    app.profile_manager.save_config.assert_not_called()
+    assert screen.ids.locale_hint_lbl.text == ""
+
+
 def test_option_menu_header_open_and_option_select_commits_value():
     """Header release opens the option list; a pick commits value and fires on_select."""
     from quick_herbalist.screens.widgets import OptionMenu
