@@ -3,7 +3,13 @@ import os
 import pytest
 import yaml
 
+from quick_herbalist.profile_store import YamlProfileStore
 from quick_herbalist.profiles import ProfileError, ProfileErrorCode, ProfileManager
+
+
+def _manager(config_dir):
+    """Build a ProfileManager backed by the desktop YAML store in config_dir."""
+    return ProfileManager(YamlProfileStore(config_dir))
 
 
 @pytest.fixture
@@ -13,10 +19,10 @@ def temp_config_dir(tmp_path):
 
 def test_profile_manager_init_default(temp_config_dir):
     # Setup manager
-    pm = ProfileManager(config_dir=temp_config_dir)
+    pm = _manager(temp_config_dir)
 
     # Assert directory and default config file are created
-    assert os.path.exists(pm.config_path)
+    assert os.path.exists(os.path.join(temp_config_dir, "config.yaml"))
 
     # Verify default state values
     assert pm.active_character_name is None
@@ -30,14 +36,14 @@ def test_profile_manager_init_default(temp_config_dir):
 
 def test_profile_manager_locale_save_roundtrip(temp_config_dir):
     # Changing settings.locale must persist to config.yaml and load back
-    pm = ProfileManager(config_dir=temp_config_dir)
+    pm = _manager(temp_config_dir)
     pm.settings["locale"] = "cs"
     pm.save_config()
 
-    pm2 = ProfileManager(config_dir=temp_config_dir)
+    pm2 = _manager(temp_config_dir)
 
     assert pm2.settings["locale"] == "cs"
-    with open(pm2.config_path, encoding="utf-8") as f:
+    with open(os.path.join(temp_config_dir, "config.yaml"), encoding="utf-8") as f:
         assert yaml.safe_load(f)["settings"]["locale"] == "cs"
 
 
@@ -47,7 +53,7 @@ def test_profile_manager_locale_default_system(temp_config_dir):
     with open(config_path, "w", encoding="utf-8") as f:
         yaml.safe_dump({"active_character": None, "settings": {"fps": 60}}, f)
 
-    pm = ProfileManager(config_dir=temp_config_dir)
+    pm = _manager(temp_config_dir)
 
     assert pm.settings["locale"] == "system"
 
@@ -59,7 +65,7 @@ def test_profile_manager_fallback_on_corrupt_yaml(temp_config_dir):
     with open(config_path, "w", encoding="utf-8") as f:
         f.write("{invalid: yaml: parsing: error:")
 
-    pm = ProfileManager(config_dir=temp_config_dir)
+    pm = _manager(temp_config_dir)
 
     # Assert values fallback to default structure safely instead of crashing
     assert pm.active_character_name is None
@@ -82,7 +88,7 @@ def test_profile_manager_partial_missing_fields_recovery(temp_config_dir):
     with open(config_path, "w", encoding="utf-8") as f:
         yaml.safe_dump(data, f)
 
-    pm = ProfileManager(config_dir=temp_config_dir)
+    pm = _manager(temp_config_dir)
 
     # Assert it falls back gracefully for individual missing components
     assert pm.active_character_name == "MissingKeysHero"
@@ -94,7 +100,7 @@ def test_profile_manager_partial_missing_fields_recovery(temp_config_dir):
 
 
 def test_profile_manager_create_character_success(temp_config_dir):
-    pm = ProfileManager(config_dir=temp_config_dir)
+    pm = _manager(temp_config_dir)
 
     # Create valid character
     pm.create_character("HerbalistMax")
@@ -111,13 +117,13 @@ def test_profile_manager_create_character_success(temp_config_dir):
     assert pm.active_character == char
 
     # Assert saved to file
-    pm2 = ProfileManager(config_dir=temp_config_dir)
+    pm2 = _manager(temp_config_dir)
     assert "HerbalistMax" in pm2.characters
     assert pm2.active_character_name == "HerbalistMax"
 
 
 def test_profile_manager_create_character_validations(temp_config_dir):
-    pm = ProfileManager(config_dir=temp_config_dir)
+    pm = _manager(temp_config_dir)
 
     # Rejects empty name
     with pytest.raises(ProfileError) as exc_info:
@@ -147,7 +153,7 @@ def test_profile_manager_create_character_validations(temp_config_dir):
 
 
 def test_profile_manager_select_character_success(temp_config_dir):
-    pm = ProfileManager(config_dir=temp_config_dir)
+    pm = _manager(temp_config_dir)
 
     pm.create_character("Hero1")
     pm.create_character("Hero2")
@@ -164,7 +170,7 @@ def test_profile_manager_select_character_success(temp_config_dir):
 
 
 def test_profile_manager_select_character_not_found(temp_config_dir):
-    pm = ProfileManager(config_dir=temp_config_dir)
+    pm = _manager(temp_config_dir)
 
     # Select non-existent character
     with pytest.raises(ProfileError) as exc_info:
@@ -178,7 +184,7 @@ def test_profile_manager_select_character_not_found(temp_config_dir):
 @pytest.mark.parametrize("method", ["complete_level", "add_flowers", "add_potion"])
 def test_profile_manager_requires_active_character(temp_config_dir, method):
     # Progress and inventory mutations fail fast without an active character
-    pm = ProfileManager(config_dir=temp_config_dir)
+    pm = _manager(temp_config_dir)
     args = {"add_flowers": ("dandelion_sprite", 10), "add_potion": ("potion_magnetism",)}.get(
         method, ()
     )
@@ -189,7 +195,7 @@ def test_profile_manager_requires_active_character(temp_config_dir, method):
 
 
 def test_profile_manager_add_flowers_invalid_flower_count(temp_config_dir):
-    pm = ProfileManager(config_dir=temp_config_dir)
+    pm = _manager(temp_config_dir)
 
     pm.create_character("HerbalistMax")
 
@@ -220,7 +226,7 @@ def test_profile_manager_add_flowers_invalid_flower_count(temp_config_dir):
 
 
 def test_profile_manager_add_flowers_invalid_sprite_name(temp_config_dir):
-    pm = ProfileManager(config_dir=temp_config_dir)
+    pm = _manager(temp_config_dir)
 
     pm.create_character("HerbalistMax")
 
@@ -237,7 +243,7 @@ def test_profile_manager_add_flowers_invalid_sprite_name(temp_config_dir):
 
 def test_profile_manager_complete_level_success(temp_config_dir):
     # complete_level increments the count, advances the next level, and persists
-    pm = ProfileManager(config_dir=temp_config_dir)
+    pm = _manager(temp_config_dir)
 
     pm.create_character("HerbalistMax")
 
@@ -251,13 +257,13 @@ def test_profile_manager_complete_level_success(temp_config_dir):
     assert char["levels_completed"] == 2
     assert pm.next_level_number() == 3
 
-    pm2 = ProfileManager(config_dir=temp_config_dir)
+    pm2 = _manager(temp_config_dir)
     char2 = pm2.characters["HerbalistMax"]
     assert char2["levels_completed"] == 2
 
 
 def test_profile_manager_add_flowers_success(temp_config_dir):
-    pm = ProfileManager(config_dir=temp_config_dir)
+    pm = _manager(temp_config_dir)
 
     pm.create_character("HerbalistMax")
 
@@ -277,7 +283,7 @@ def test_profile_manager_add_flowers_success(temp_config_dir):
     assert char["inventory"]["dandelion_sprite"] == 17
     assert char["inventory"]["bluebell_sprite"] == 3
 
-    pm2 = ProfileManager(config_dir=temp_config_dir)
+    pm2 = _manager(temp_config_dir)
     char2 = pm2.characters["HerbalistMax"]
     assert char2["inventory"]["dandelion_sprite"] == 17
     assert char2["inventory"]["bluebell_sprite"] == 3
@@ -285,19 +291,19 @@ def test_profile_manager_add_flowers_success(temp_config_dir):
 
 def test_next_level_number_no_active_character(temp_config_dir):
     # Without an active character the next level is 1
-    pm = ProfileManager(config_dir=temp_config_dir)
+    pm = _manager(temp_config_dir)
     assert pm.next_level_number() == 1
 
 
 def test_playable_level_numbers_no_active_character(temp_config_dir):
     # Without an active character only level 1 is playable
-    pm = ProfileManager(config_dir=temp_config_dir)
+    pm = _manager(temp_config_dir)
     assert pm.playable_level_numbers() == [1]
 
 
 def test_playable_level_numbers_tracks_completions(temp_config_dir):
     # Completed levels stay playable plus the next level
-    pm = ProfileManager(config_dir=temp_config_dir)
+    pm = _manager(temp_config_dir)
     pm.create_character("herb")
     assert pm.playable_level_numbers() == [1]
     pm.complete_level()
@@ -307,7 +313,7 @@ def test_playable_level_numbers_tracks_completions(temp_config_dir):
 
 def test_playable_level_numbers_capped_by_max_levels(temp_config_dir):
     # Playable list never exceeds the number of configured levels
-    pm = ProfileManager(config_dir=temp_config_dir)
+    pm = _manager(temp_config_dir)
     pm.create_character("herb")
     pm.complete_level()
     pm.complete_level()
@@ -316,7 +322,7 @@ def test_playable_level_numbers_capped_by_max_levels(temp_config_dir):
 
 def _pm_with_character(temp_config_dir):
     """Create a profile manager with one active character."""
-    pm = ProfileManager(config_dir=temp_config_dir)
+    pm = _manager(temp_config_dir)
     pm.create_character("herb")
     return pm
 
@@ -530,7 +536,7 @@ def test_use_run_slot_persists(temp_config_dir):
     pm.assign_potion_to_slot("potion_magnetism", slot_index=2)
     pm.use_run_slot(2)
 
-    pm2 = ProfileManager(config_dir=temp_config_dir)
+    pm2 = _manager(temp_config_dir)
     pm2.select_character("herb")
     assert pm2.get_run_loadout() == [None, None, None]
     assert pm2.get_potion_count("potion_magnetism") == 1
@@ -565,7 +571,7 @@ def test_potions_loadout_cauldron_persist_round_trip(temp_config_dir):
     pm.add_potion("potion_magnetism", 2)
     pm.assign_potion_to_slot("potion_magnetism", slot_index=1)
 
-    pm2 = ProfileManager(config_dir=temp_config_dir)
+    pm2 = _manager(temp_config_dir)
     pm2.select_character("herb")
 
     assert pm2.get_cauldron() == {"dandelion_sprite": 1}
@@ -576,7 +582,7 @@ def test_potions_loadout_cauldron_persist_round_trip(temp_config_dir):
 
 def test_old_save_without_potion_keys_migrates(temp_config_dir):
     # Pre-potion saves load with potion keys backfilled
-    pm = ProfileManager(config_dir=temp_config_dir)
+    pm = _manager(temp_config_dir)
     pm.create_character("herb")
     pm.active_character_name = None
     del pm.characters["herb"]["potions"]
@@ -584,7 +590,7 @@ def test_old_save_without_potion_keys_migrates(temp_config_dir):
     del pm.characters["herb"]["cauldron"]
     pm.save_config()
 
-    pm2 = ProfileManager(config_dir=temp_config_dir)
+    pm2 = _manager(temp_config_dir)
     pm2.select_character("herb")
 
     assert pm2.get_potions() == {}
@@ -593,7 +599,7 @@ def test_old_save_without_potion_keys_migrates(temp_config_dir):
 
 
 def test_create_character_sets_hint_keys(temp_config_dir):
-    pm = ProfileManager(config_dir=temp_config_dir)
+    pm = _manager(temp_config_dir)
 
     pm.create_character("herb")
 
@@ -603,7 +609,7 @@ def test_create_character_sets_hint_keys(temp_config_dir):
 
 
 def test_create_character_can_disable_hints(temp_config_dir):
-    pm = ProfileManager(config_dir=temp_config_dir)
+    pm = _manager(temp_config_dir)
 
     pm.create_character("herb", show_hints=False)
 
@@ -612,13 +618,13 @@ def test_create_character_can_disable_hints(temp_config_dir):
 
 
 def test_old_save_without_hint_keys_migrates(temp_config_dir):
-    pm = ProfileManager(config_dir=temp_config_dir)
+    pm = _manager(temp_config_dir)
     pm.create_character("herb")
     del pm.characters["herb"]["seen_entities"]
     del pm.characters["herb"]["show_hints"]
     pm.save_config()
 
-    pm2 = ProfileManager(config_dir=temp_config_dir)
+    pm2 = _manager(temp_config_dir)
     pm2.select_character("herb")
 
     assert pm2.hints_enabled() is True
@@ -626,21 +632,79 @@ def test_old_save_without_hint_keys_migrates(temp_config_dir):
 
 
 def test_mark_entity_seen_round_trip(temp_config_dir):
-    pm = ProfileManager(config_dir=temp_config_dir)
+    pm = _manager(temp_config_dir)
     pm.create_character("herb")
     pm.mark_entity_seen("stone")
     pm.mark_entity_seen("stone")  # duplicate: no double entry, no error
     pm.mark_entity_seen("hill")
 
-    pm2 = ProfileManager(config_dir=temp_config_dir)
+    pm2 = _manager(temp_config_dir)
     pm2.select_character("herb")
 
     assert pm2.get_seen_entities() == ["stone", "hill"]
 
 
 def test_hint_accessors_without_active_character(temp_config_dir):
-    pm = ProfileManager(config_dir=temp_config_dir)
+    pm = _manager(temp_config_dir)
 
     assert pm.hints_enabled() is True
     assert pm.get_seen_entities() == []
     pm.mark_entity_seen("stone")  # no-op, must not raise
+
+
+class _RecordingStore:
+    """In-memory profile store recording every saved document."""
+
+    def __init__(self):
+        """Start with no stored document and an empty save log."""
+        self.document = None
+        self.saves = []
+
+    def load(self):
+        """Return the stored document, or None before the first save."""
+        return self.document
+
+    def save(self, document):
+        """Record one saved document as the current stored state."""
+        self.document = document
+        self.saves.append(document)
+
+
+def test_public_mutations_save_once():
+    store = _RecordingStore()
+    pm = ProfileManager(store)
+    pm.create_character("herb")
+    pm.add_flowers("dandelion_sprite", 2)
+    pm.add_potion("potion_magnetism")
+
+    store.saves.clear()
+    pm.move_flower_to_cauldron("dandelion_sprite")
+    assert len(store.saves) == 1
+
+    store.saves.clear()
+    pm.assign_potion_to_slot("potion_magnetism", slot_index=0)
+    assert len(store.saves) == 1
+    assert pm.get_potions() == {}
+    assert pm.get_run_loadout() == ["potion_magnetism", None, None]
+
+    store.saves.clear()
+    pm.release_run_slot(0)
+    assert len(store.saves) == 1
+    assert pm.get_potions() == {"potion_magnetism": 1}
+    assert pm.get_run_loadout() == [None, None, None]
+
+
+def test_failed_mutations_do_not_save():
+    store = _RecordingStore()
+    pm = ProfileManager(store)
+    pm.create_character("herb")
+    pm.add_potion("potion_magnetism")
+
+    store.saves.clear()
+    with pytest.raises(ProfileError):
+        pm.add_flowers("dandelion_sprite", -1)
+    with pytest.raises(ProfileError):
+        pm.assign_potion_to_slot("missing_potion")
+    assert store.saves == []
+    assert pm.get_potions() == {"potion_magnetism": 1}
+    assert pm.get_run_loadout() == [None, None, None]

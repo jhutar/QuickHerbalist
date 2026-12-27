@@ -17,6 +17,7 @@ from quick_herbalist.core.level_config import LevelConfigError, load_levels  # n
 from quick_herbalist.core.sprite_manager import SpriteManager  # noqa: E402
 from quick_herbalist.localization import initialize_locale, select_locale  # noqa: E402
 from quick_herbalist.potions import RecipeError, load_recipes  # noqa: E402
+from quick_herbalist.profile_store import YamlProfileStore  # noqa: E402
 from quick_herbalist.profiles import ProfileManager  # noqa: E402
 from quick_herbalist.screens import (  # noqa: E402
     GameMenuScreen,
@@ -35,10 +36,20 @@ from quick_herbalist.screens import (  # noqa: E402
 class QuickHerbalistApp(App):
     """Main application for Quick Herbalist game."""
 
+    def __init__(self, profile_store=None, **kwargs):
+        """Create the app with an optional injected profile store."""
+        super().__init__(**kwargs)
+        self._profile_store = profile_store
+
     def build(self):
         """Build the app with screen manager and all screens."""
         logger = logging.getLogger(__name__)
-        self.profile_manager = ProfileManager()
+        store = (
+            self._profile_store
+            if self._profile_store is not None
+            else YamlProfileStore(self.user_data_dir)
+        )
+        self.profile_manager = ProfileManager(store)
         try:
             self.locale = select_locale(self.profile_manager.settings.get("locale"))
         except ValueError as e:

@@ -1,11 +1,15 @@
+"""Profile domain: characters, settings, inventory, potions, and run loadout.
+
+Rules and validation live here; persistence lives behind the injected
+profile store seam (see quick_herbalist.profile_store).
+"""
+
 import copy
 import enum
 import logging
-import os
-
-import yaml
 
 from quick_herbalist.potions import RUN_SLOT_COUNT
+from quick_herbalist.profile_store import ProfileStore, ProfileStoreError
 
 logger = logging.getLogger(__name__)
 
@@ -41,25 +45,13 @@ class ProfileError(ValueError):
 class ProfileManager:
     """Manage game profiles, settings, and character data."""
 
-    def __init__(self, config_dir=None):
-        """Initialize ProfileManager with config directory and load configuration."""
-        self.config_dir = self._resolve_config_dir(config_dir)
-        os.makedirs(self.config_dir, exist_ok=True)
-        self.config_path = os.path.join(self.config_dir, "config.yaml")
+    def __init__(self, store: ProfileStore):
+        """Initialize ProfileManager with the profile store and load configuration."""
+        self._store = store
         self.active_character_name = None
         self.settings = {"fps": 60, "win_distance": 1000.0, "game_speed_start": 3.0}
         self.characters = {}
         self.load_config()
-
-    def _resolve_config_dir(self, explicit_dir):
-        """Resolve config directory from explicit path or platform defaults."""
-        if explicit_dir:
-            return explicit_dir
-
-        from kivy.app import App
-
-        app = App.get_running_app()
-        return app.user_data_dir
 
     def get_default_config(self):
         """Return default configuration dictionary."""
@@ -75,21 +67,16 @@ class ProfileManager:
         }
 
     def load_config(self):
-        """Load configuration from file or apply defaults."""
-        if not os.path.exists(self.config_path):
-            logger.info("Configuration file does not exist")
+        """Load configuration from the store or apply defaults."""
+        try:
+            data = self._store.load()
+        except ProfileStoreError as e:
+            logger.error("Failed to load profile configuration: %s", e)
             self._apply_default_config()
             return
 
-        try:
-            with open(self.config_path, encoding="utf-8") as f:
-                data = yaml.safe_load(f)
-                if not isinstance(data, dict):
-                    logger.error("Configuration data must be a dictionary")
-                    self._apply_default_config()
-                    return
-        except yaml.YAMLError as e:
-            logger.error("YAML parse error in config file: %s", e)
+        if data is None:
+            logger.info("Configuration file does not exist")
             self._apply_default_config()
             return
 
@@ -147,14 +134,13 @@ class ProfileManager:
         self.save_config()
 
     def save_config(self):
-        """Save configuration to YAML file."""
-        data = {
+        """Persist the complete profile document through the store."""
+        document = {
             "active_character": self.active_character_name,
             "settings": self.settings,
             "characters": self.characters,
         }
-        with open(self.config_path, "w", encoding="utf-8") as f:
-            yaml.safe_dump(data, f, default_flow_style=False, allow_unicode=True)
+        self._store.save(copy.deepcopy(document))
 
     @property
     def active_character(self):
@@ -238,21 +224,14 @@ class ProfileManager:
 
     def complete_level(self):
         """Increment levels completed for active character."""
-        if not self.active_character_name or self.active_character_name not in self.characters:
-            raise ProfileError(
-                ProfileErrorCode.NO_ACTIVE_CHARACTER, "No active character selected."
-            )
-
+        self._require_active()
         char = self.characters[self.active_character_name]
         char["levels_completed"] = char.get("levels_completed", 0) + 1
         self.save_config()
 
     def add_flowers(self, sprite_name, flower_count):
         """Add flowers of the given type (sprite key) to the active character inventory."""
-        if not self.active_character_name or self.active_character_name not in self.characters:
-            raise ProfileError(
-                ProfileErrorCode.NO_ACTIVE_CHARACTER, "No active character selected."
-            )
+        self._require_active()
 
         if not isinstance(sprite_name, str) or not sprite_name:
             raise ProfileError(
@@ -292,6 +271,13 @@ class ProfileManager:
                 "potion_id must be a non-empty string.",
             )
 
+    def _validate_potion_count(self, count):
+        """Raise ProfileError when count is not a positive integer."""
+        if not isinstance(count, int) or isinstance(count, bool) or count < 1:
+            raise ProfileError(
+                ProfileErrorCode.NOT_ENOUGH_POTIONS, "count must be a positive integer."
+            )
+
     def get_inventory(self):
         """Return the active character's flower inventory as a dict."""
         char = self.active_character
@@ -310,26 +296,25 @@ class ProfileManager:
         """Return how many of the given potion the active character holds."""
         return self.get_potions().get(potion_id, 0)
 
+    def _add_potion(self, potion_id, count=1):
+        """Add potions to the active character state without saving."""
+        char = self.characters[self.active_character_name]
+        potions = char.setdefault("potions", {})
+        potions[potion_id] = potions.get(potion_id, 0) + count
+
     def add_potion(self, potion_id, count=1):
         """Add brewed potions of the given type to the active character inventory."""
         self._require_active()
         self._validate_potion_id(potion_id)
-        if not isinstance(count, int) or isinstance(count, bool) or count < 1:
-            raise ProfileError(
-                ProfileErrorCode.NOT_ENOUGH_POTIONS, "count must be a positive integer."
-            )
-        potions = self.characters[self.active_character_name].setdefault("potions", {})
-        potions[potion_id] = potions.get(potion_id, 0) + count
+        self._validate_potion_count(count)
+        self._add_potion(potion_id, count)
         self.save_config()
 
-    def consume_potion(self, potion_id, count=1):
-        """Remove potions of the given type; fail fast when not enough are held."""
+    def _consume_potion(self, potion_id, count=1):
+        """Remove potions from the active character state without saving."""
         self._require_active()
         self._validate_potion_id(potion_id)
-        if not isinstance(count, int) or isinstance(count, bool) or count < 1:
-            raise ProfileError(
-                ProfileErrorCode.NOT_ENOUGH_POTIONS, "count must be a positive integer."
-            )
+        self._validate_potion_count(count)
         char = self.characters[self.active_character_name]
         potions = char.setdefault("potions", {})
         if potions.get(potion_id, 0) < count:
@@ -340,6 +325,10 @@ class ProfileManager:
         potions[potion_id] -= count
         if potions[potion_id] == 0:
             del potions[potion_id]
+
+    def consume_potion(self, potion_id, count=1):
+        """Remove potions of the given type; fail fast when not enough are held."""
+        self._consume_potion(potion_id, count)
         self.save_config()
 
     def get_cauldron(self):
@@ -455,7 +444,7 @@ class ProfileManager:
                 raise ProfileError(
                     ProfileErrorCode.RUN_SLOT_TAKEN, f"Run slot {slot_index} is already taken."
                 )
-        self.consume_potion(potion_id)
+        self._consume_potion(potion_id)
         loadout[slot_index] = potion_id
         self.save_config()
 
@@ -466,7 +455,7 @@ class ProfileManager:
         loadout = self._ensure_loadout()
         if loadout[slot_index] is None:
             raise ProfileError(ProfileErrorCode.RUN_SLOT_EMPTY, f"Run slot {slot_index} is empty.")
-        self.add_potion(loadout[slot_index])
+        self._add_potion(loadout[slot_index])
         loadout[slot_index] = None
         self.save_config()
 
