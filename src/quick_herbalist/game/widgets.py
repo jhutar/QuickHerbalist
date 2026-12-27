@@ -100,9 +100,8 @@ class Player(Widget):
     def play_cheer(self, sprite_manager):
         """Swap the hero sprite to the victory cheer animation, keeping pos/size.
 
-        The cheer sprite is a placeholder reusing the hero frames; the hitbox
-        is recomputed from the cheer sprite so dedicated art later gets the
-        right collision box automatically.
+        The hitbox is recomputed from the cheer sprite so its collision box
+        follows the cheer art automatically.
         """
         cheer = sprite_manager.get("cheer_sprite")
         cheer.pos = self.pos

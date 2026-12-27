@@ -37,6 +37,32 @@
       128
     ]
   },
+  "hero-win.png": {
+    "cheer_sprite_0": [
+      0,
+      0,
+      128,
+      128
+    ],
+    "cheer_sprite_1": [
+      128,
+      0,
+      128,
+      128
+    ],
+    "cheer_sprite_2": [
+      256,
+      0,
+      128,
+      128
+    ],
+    "cheer_sprite_3": [
+      384,
+      0,
+      128,
+      128
+    ]
+  },
   "dandelion.png": {
     "dandelion_sprite_0": [
       0,
