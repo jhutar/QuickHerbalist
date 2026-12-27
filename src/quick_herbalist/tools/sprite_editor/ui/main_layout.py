@@ -106,7 +106,7 @@ class SpriteEditorMainLayout(BoxLayout):
         # Resolve the sprite-level hitbox (full region when the sprite has
         # none); an unresolvable sprite leaves the hitbox fields empty.
         try:
-            hitbox = self.config.resolve_hitbox(name)
+            hitbox = self.config.resolve_hitbox(name, frames) if frames else []
         except ValueError:
             hitbox = []
         self.editor.load_hitbox(hitbox)

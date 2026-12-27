@@ -86,10 +86,11 @@ sys.modules["kivy.clock"] = kivy_clock_module
 sys.modules["kivy.graphics"] = kivy_graphics_module
 
 from quick_herbalist.core.animated_sprite import AnimatedSprite  # noqa: E402
+from quick_herbalist.core.frame import Frame  # noqa: E402
 
 FRAMES = [
-    {"image": "sheet.png", "x": 0, "y": 0, "w": 64, "h": 64, "duration_ms": 10},
-    {"image": "sheet.png", "x": 64, "y": 0, "w": 64, "h": 64, "duration_ms": 10},
+    Frame(atlas_id="frame_0", image="sheet.png", x=0, y=0, w=64, h=64, duration_ms=10),
+    Frame(atlas_id="frame_1", image="sheet.png", x=64, y=0, w=64, h=64, duration_ms=10),
 ]
 
 
@@ -103,7 +104,7 @@ def clock():
 
 def _make_sprite():
     """Build a two-frame AnimatedSprite with a 10 ms frame duration."""
-    return AnimatedSprite("test_sprite", [dict(f) for f in FRAMES])
+    return AnimatedSprite("test_sprite", list(FRAMES))
 
 
 def test_live_sprite_advances_controller_on_clock_tick(clock):

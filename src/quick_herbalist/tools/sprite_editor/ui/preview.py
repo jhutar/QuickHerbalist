@@ -1,7 +1,6 @@
 import os
 
 from kivy.clock import Clock
-from kivy.core.image import Image as CoreImage
 from kivy.graphics import Color, Rectangle
 from kivy.properties import ListProperty, NumericProperty, ObjectProperty
 from kivy.uix.boxlayout import BoxLayout
@@ -11,7 +10,6 @@ from kivy.uix.label import Label
 from kivy.uix.scrollview import ScrollView
 
 from quick_herbalist.core.animated_sprite import AnimationStateController
-from quick_herbalist.core.config_parser import get_asset_path
 
 
 class SpritePreviewWidget(BoxLayout):
@@ -21,8 +19,7 @@ class SpritePreviewWidget(BoxLayout):
 
     zoom_level = NumericProperty(1.0)
     sprite_name = ObjectProperty(None)
-    # List of dicts: {'atlas_id': str, 'duration_ms': int, 'image': str,
-    # 'x': int, 'y': int, 'w': int, 'h': int}
+    # Resolved Frame values from SpriteConfig.
     frames = ListProperty([])
     # Region-relative [x, y, w, h] hitbox overlaid on the preview;
     # [] hides the overlay.
@@ -98,10 +95,8 @@ class SpritePreviewWidget(BoxLayout):
         """Update the zoom label text and image size to match current zoom level."""
         self.zoom_label.text = f"Zoom: {int(self.zoom_level * 100)}%"
         if self.frames and self.current_frame_index < len(self.frames):
-            frame_info = self.frames[self.current_frame_index]
-            w = int(frame_info.get("w", 32))
-            h = int(frame_info.get("h", 32))
-            self.image.size = (w * self.zoom_level, h * self.zoom_level)
+            frame = self.frames[self.current_frame_index]
+            self.image.size = (frame.w * self.zoom_level, frame.h * self.zoom_level)
         else:
             self.image.size = (256 * self.zoom_level, 256 * self.zoom_level)
         self._update_overlay_rect()
@@ -144,37 +139,17 @@ class SpritePreviewWidget(BoxLayout):
             self.debug_label.text = "Current Atlas ID: None"
             return
 
-        frame_info = self.frames[self.current_frame_index % len(self.frames)]
-        atlas_id = frame_info.get("atlas_id", "")
-        self.debug_label.text = f"Current Atlas ID: {atlas_id}"
-        image_filename = frame_info.get("image", "")
-        x = int(frame_info.get("x", 0))
-        y = int(frame_info.get("y", 0))
-        w = int(frame_info.get("w", 32))
-        h = int(frame_info.get("h", 32))
-
-        if not image_filename:
-            self.image.texture = None
-            return
-
-        full_path = get_asset_path(image_filename)
-        if not os.path.exists(full_path):
+        frame = self.frames[self.current_frame_index % len(self.frames)]
+        self.debug_label.text = f"Current Atlas ID: {frame.atlas_id}"
+        if not os.path.exists(frame.path):
             self.image.texture = None
             return
 
         try:
-            core_img = CoreImage(full_path)
-            tex_w, tex_h = core_img.texture.size
-            # Sanitize coordinates
-            x = max(0, min(x, tex_w - 1))
-            y = max(0, min(y, tex_h - 1))
-            w = max(1, min(w, tex_w - x))
-            h = max(1, min(h, tex_h - y))
-
-            self.image.texture = core_img.texture.get_region(x, y, w, h)
-            self.image.size = (w * self.zoom_level, h * self.zoom_level)
+            self.image.texture = frame.texture()
+            self.image.size = (frame.w * self.zoom_level, frame.h * self.zoom_level)
             self._update_overlay_rect()
-        except Exception:
+        except (OSError, ValueError):
             self.image.texture = None
 
     def on_frames(self, instance, value):

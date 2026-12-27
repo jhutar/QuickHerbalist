@@ -404,8 +404,12 @@ def _setup_potions_app(recipes, inventory=None, cauldron=None, potions=None, loa
 
 def _make_sprite_mock(name):
     """Fake AnimatedSprite carrying the frame-image path the drag proxy needs."""
+    from quick_herbalist.core.config_parser import get_asset_path
+
     sprite = MagicMock()
-    sprite.frames_data = [{"image": f"{name}.png"}]
+    frame = MagicMock()
+    frame.path = get_asset_path(f"{name}.png")
+    sprite.frames_data = [frame]
     return sprite
 
 

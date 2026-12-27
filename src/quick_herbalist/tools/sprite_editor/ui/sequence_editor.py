@@ -12,6 +12,15 @@ from kivy.uix.scrollview import ScrollView
 from kivy.uix.textinput import TextInput
 
 from quick_herbalist.core.config_parser import get_asset_path
+from quick_herbalist.core.frame import Frame
+
+
+def _parse_int_or(text: str, fallback: int) -> int:
+    """Parse an int text field, keeping the fallback on empty or invalid input."""
+    try:
+        return int(text) if text else fallback
+    except ValueError:
+        return fallback
 
 
 class SelectableTextInput(TextInput):
@@ -32,8 +41,8 @@ class SelectableTextInput(TextInput):
 
 class FrameCard(BoxLayout):
     """
-    A widget representing a single frame card in the sequence editor.
-    Allows editing all frame and region properties.
+    A widget representing a single Frame card in the sequence editor.
+    Allows editing all Frame properties.
     Supports folding/unfolding dynamically (Accordion UX).
     """
 
@@ -73,8 +82,7 @@ class FrameCard(BoxLayout):
         # Row 1: Header (acting as select / fold trigger) + Reorder (Up/Down) + Delete
         row1 = BoxLayout(orientation="horizontal", size_hint_y=None, height="30dp", spacing=5)
 
-        atlas_id_disp = self.frame_data.get("atlas_id", "Unsaved")
-        header_text = f"Frame #{self.index} ({atlas_id_disp})"
+        header_text = f"Frame #{self.index} ({self.frame_data.atlas_id})"
 
         # Clickable header button to select
         self.select_btn = Button(
@@ -111,7 +119,7 @@ class FrameCard(BoxLayout):
         row2.add_widget(Label(text="Atlas ID:", size_hint_x=0.2))
 
         self.atlas_id_label = Label(
-            text=str(self.frame_data.get("atlas_id", "")),
+            text=str(self.frame_data.atlas_id),
             size_hint_x=0.4,
             halign="left",
             valign="middle",
@@ -121,7 +129,7 @@ class FrameCard(BoxLayout):
 
         row2.add_widget(Label(text="Dur (ms):", size_hint_x=0.2))
         self.duration_input = SelectableTextInput(
-            text=str(self.frame_data.get("duration_ms", 250)),
+            text=str(self.frame_data.duration_ms),
             multiline=False,
             input_filter="int",
             size_hint_x=0.2,
@@ -135,7 +143,7 @@ class FrameCard(BoxLayout):
         row3.add_widget(Label(text="Img:", size_hint_x=0.2))
 
         self.image_input = SelectableTextInput(
-            text=str(self.frame_data.get("image", "test_hero.png")),
+            text=str(self.frame_data.image),
             multiline=False,
             size_hint_x=0.5,
         )
@@ -154,7 +162,7 @@ class FrameCard(BoxLayout):
         row4 = BoxLayout(orientation="horizontal", size_hint_y=None, height="35dp", spacing=5)
         row4.add_widget(Label(text="X:", size_hint_x=0.1))
         self.x_input = SelectableTextInput(
-            text=str(self.frame_data.get("x", 0)),
+            text=str(self.frame_data.x),
             multiline=False,
             input_filter="int",
             size_hint_x=0.15,
@@ -164,7 +172,7 @@ class FrameCard(BoxLayout):
 
         row4.add_widget(Label(text="Y:", size_hint_x=0.1))
         self.y_input = SelectableTextInput(
-            text=str(self.frame_data.get("y", 0)),
+            text=str(self.frame_data.y),
             multiline=False,
             input_filter="int",
             size_hint_x=0.15,
@@ -174,7 +182,7 @@ class FrameCard(BoxLayout):
 
         row4.add_widget(Label(text="W:", size_hint_x=0.1))
         self.w_input = SelectableTextInput(
-            text=str(self.frame_data.get("w", 32)),
+            text=str(self.frame_data.w),
             multiline=False,
             input_filter="int",
             size_hint_x=0.15,
@@ -184,7 +192,7 @@ class FrameCard(BoxLayout):
 
         row4.add_widget(Label(text="H:", size_hint_x=0.1))
         self.h_input = SelectableTextInput(
-            text=str(self.frame_data.get("h", 32)),
+            text=str(self.frame_data.h),
             multiline=False,
             input_filter="int",
             size_hint_x=0.15,
@@ -266,40 +274,20 @@ class FrameCard(BoxLayout):
 
         if self.on_change_cb:
             try:
-                dur = int(self.duration_input.text) if self.duration_input.text else 250
+                updated_frame = Frame(
+                    atlas_id=self.frame_data.atlas_id,
+                    duration_ms=_parse_int_or(
+                        self.duration_input.text, self.frame_data.duration_ms
+                    ),
+                    image=self.image_input.text,
+                    x=_parse_int_or(self.x_input.text, self.frame_data.x),
+                    y=_parse_int_or(self.y_input.text, self.frame_data.y),
+                    w=_parse_int_or(self.w_input.text, self.frame_data.w),
+                    h=_parse_int_or(self.h_input.text, self.frame_data.h),
+                )
             except ValueError:
-                dur = 250
-
-            try:
-                x = int(self.x_input.text) if self.x_input.text else 0
-            except ValueError:
-                x = 0
-
-            try:
-                y = int(self.y_input.text) if self.y_input.text else 0
-            except ValueError:
-                y = 0
-
-            try:
-                w = int(self.w_input.text) if self.w_input.text else 32
-            except ValueError:
-                w = 32
-
-            try:
-                h = int(self.h_input.text) if self.h_input.text else 32
-            except ValueError:
-                h = 32
-
-            updated_data = {
-                "atlas_id": self.frame_data.get("atlas_id", ""),
-                "duration_ms": dur,
-                "image": self.image_input.text,
-                "x": x,
-                "y": y,
-                "w": w,
-                "h": h,
-            }
-            self.on_change_cb(self.index, updated_data)
+                return
+            self.on_change_cb(self.index, updated_frame)
 
 
 class SequenceEditorWidget(BoxLayout):
@@ -307,8 +295,7 @@ class SequenceEditorWidget(BoxLayout):
     A widget that allows editing the sequence of frames for a sprite.
     """
 
-    # List of dicts: {'atlas_id': str, 'duration_ms': int, 'image': str,
-    # 'x': int, 'y': int, 'w': int, 'h': int}
+    # Resolved Frame values from SpriteConfig.
     frames = ListProperty([])
     # Region-relative [x, y, w, h] hitbox for the whole sprite, same space
     # as the frame regions; [] means 'not resolved'.
@@ -447,13 +434,15 @@ class SequenceEditorWidget(BoxLayout):
         self.selected_frame_index = index
         self.refresh_ui()
 
-    def change_frame(self, index, updated_data):
+    def change_frame(self, index, updated_frame):
+        """Replace one Frame and notify listeners of the changed sequence."""
         if 0 <= index < len(self.frames):
-            self.frames[index] = updated_data
+            self.frames[index] = updated_frame
             if self.frames_changed_callback:
                 self.frames_changed_callback(self.frames)
 
     def add_frame(self, instance, touch=None):
+        """Append a new Frame, copying the selected Frame or using editor defaults."""
         if not self.sprite_name:
             # Cannot add frame without selected sprite
             return
@@ -462,27 +451,26 @@ class SequenceEditorWidget(BoxLayout):
         # Then the new frame defaults to the same image with x advanced by its width.
         if 0 <= self.selected_frame_index < len(self.frames):
             ref_frame = self.frames[self.selected_frame_index]
-            w = ref_frame.get("w", 32)
-            new_frame = {
-                "atlas_id": f"{self.sprite_name}_{len(self.frames)}",
-                "duration_ms": ref_frame.get("duration_ms", 250),
-                "image": ref_frame.get("image", "test_hero.png"),
-                "x": ref_frame.get("x", 0) + w,
-                "y": ref_frame.get("y", 0),
-                "w": w,
-                "h": ref_frame.get("h", 32),
-            }
+            new_frame = Frame(
+                atlas_id=f"{self.sprite_name}_{len(self.frames)}",
+                duration_ms=ref_frame.duration_ms,
+                image=ref_frame.image,
+                x=ref_frame.x + ref_frame.w,
+                y=ref_frame.y,
+                w=ref_frame.w,
+                h=ref_frame.h,
+            )
         else:
             # Default fallback frame; test_hero.png is a 128x128 sheet of 64x64 frames
-            new_frame = {
-                "atlas_id": f"{self.sprite_name}_{len(self.frames)}",
-                "duration_ms": 250,
-                "image": "test_hero.png",
-                "x": 0,
-                "y": 0,
-                "w": 64,
-                "h": 64,
-            }
+            new_frame = Frame(
+                atlas_id=f"{self.sprite_name}_{len(self.frames)}",
+                duration_ms=250,
+                image="test_hero.png",
+                x=0,
+                y=0,
+                w=64,
+                h=64,
+            )
 
         self.frames.append(new_frame)
         self.selected_frame_index = len(self.frames) - 1

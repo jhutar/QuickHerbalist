@@ -16,6 +16,7 @@ from quick_herbalist.core.config_parser import (
     save_sprites_atlas,
     save_sprites_yaml,
 )
+from quick_herbalist.core.frame import Frame, parse_region
 
 
 class SpriteConfigError(ValueError):
@@ -23,11 +24,7 @@ class SpriteConfigError(ValueError):
 
 
 class SpriteConfig:
-    """Owns sprite configuration: load, frame resolution, validation, persistence.
-
-    A resolved frame dict always has the exact keys:
-    {atlas_id, image, x, y, w, h, duration_ms}
-    """
+    """Owns sprite configuration: load, frame resolution, validation, persistence."""
 
     def __init__(self, yaml_path: str = None, atlas_path: str = None):
         """Initialize with optional custom paths, defaults to assets dir."""
@@ -63,17 +60,6 @@ class SpriteConfig:
         return sorted(self.sprites_data.get("sprites", {}).keys())
 
     @staticmethod
-    def _parse_region(atlas_id: str, region) -> tuple:
-        """Validate an atlas region rect and return it as (x, y, w, h)."""
-        if (
-            not isinstance(region, list)
-            or len(region) != 4
-            or not all(isinstance(v, (int, float)) and v >= 0 for v in region)
-        ):
-            raise ValueError(f"Invalid atlas region for '{atlas_id}': {region!r}")
-        return tuple(region)
-
-    @staticmethod
     def _parse_hitbox(sprite_name: str, hitbox, region_w: float, region_h: float) -> tuple:
         """Validate a hitbox rect against its first-frame region; return (x, y, w, h)."""
         if (
@@ -92,17 +78,16 @@ class SpriteConfig:
         for image, regions in self.atlas_data.items():
             if not isinstance(regions, dict) or atlas_id not in regions:
                 continue
-            x, y, w, h = self._parse_region(atlas_id, regions[atlas_id])
+            x, y, w, h = parse_region(atlas_id, regions[atlas_id])
             return image, x, y, w, h
         raise ValueError(f"Atlas ID '{atlas_id}' not found in {self.atlas_path}")
 
-    def resolve_frames(self, sprite_name: str) -> list[dict]:
-        """Resolve a sprite name into ready frame dicts.
+    def resolve_frames(self, sprite_name: str) -> list[Frame]:
+        """Resolve a sprite name into validated Frame values.
 
-        Each frame dict: {atlas_id, image, x, y, w, h, duration_ms}.
-        Raises ValueError on missing sprite, empty frames, missing atlas_id,
-        unknown or invalid atlas region, or missing/non-positive duration_ms.
-        Never falls back to guessed values.
+        Raises ValueError on missing sprite, empty frames, invalid frame or
+        atlas region data, or missing/non-positive duration_ms. Never falls
+        back to guessed values.
         """
         sprite_entry = self.sprites_data.get("sprites", {}).get(sprite_name)
         if not sprite_entry:
@@ -117,39 +102,35 @@ class SpriteConfig:
             atlas_id = frame.get("atlas_id")
             if not atlas_id:
                 raise ValueError(f"Frame of sprite '{sprite_name}' has no atlas_id")
-            duration = frame.get("duration_ms")
-            if not isinstance(duration, (int, float)) or duration <= 0:
-                raise ValueError(
-                    f"Frame '{atlas_id}' of sprite '{sprite_name}' "
-                    f"has missing or non-positive duration_ms"
-                )
             image, x, y, w, h = self._lookup_region(atlas_id)
             resolved.append(
-                {
-                    "atlas_id": atlas_id,
-                    "duration_ms": duration,
-                    "image": image,
-                    "x": x,
-                    "y": y,
-                    "w": w,
-                    "h": h,
-                }
+                Frame(
+                    atlas_id=atlas_id,
+                    duration_ms=frame.get("duration_ms"),
+                    image=image,
+                    x=x,
+                    y=y,
+                    w=w,
+                    h=h,
+                )
             )
         return resolved
 
-    def resolve_hitbox(self, sprite_name: str) -> tuple:
+    def resolve_hitbox(self, sprite_name: str, frames: list[Frame] | None = None) -> tuple:
         """Resolve a sprite's hitbox as a region-relative (x, y, w, h) tuple.
 
         A sprite without a hitbox key resolves to its full first-frame region
-        (backward compatible). Raises ValueError on a missing sprite, empty
-        frames, or a malformed hitbox (wrong arity, negative, or outside the
-        sprite's first-frame region).
+        (backward compatible). Pass already-resolved frames to avoid resolving
+        the sprite twice. Raises ValueError on a missing sprite, empty frames,
+        or a malformed hitbox (wrong arity, negative, or outside the sprite's
+        first-frame region).
         """
-        frames = self.resolve_frames(sprite_name)
+        if frames is None:
+            frames = self.resolve_frames(sprite_name)
         hitbox = self.sprites_data["sprites"][sprite_name].get("hitbox")
         if hitbox is None:
-            return (0, 0, frames[0]["w"], frames[0]["h"])
-        return self._parse_hitbox(sprite_name, hitbox, frames[0]["w"], frames[0]["h"])
+            return (0, 0, frames[0].w, frames[0].h)
+        return self._parse_hitbox(sprite_name, hitbox, frames[0].w, frames[0].h)
 
     @staticmethod
     def validate(yaml_path: str, atlas_path: str) -> None:
@@ -195,11 +176,9 @@ class SpriteConfig:
         self._remove_atlas_ids(atlas_ids)
         self._save_both()
 
-    def save_sprite_frames(self, sprite_name: str, frames: list[dict], hitbox: list = None):
-        """Update a sprite's frames from working frame dicts, then persist both files.
+    def save_sprite_frames(self, sprite_name: str, frames: list[Frame], hitbox: list = None):
+        """Update a sprite's Frames, then persist both files.
 
-        Working frame dicts use the resolved schema keys
-        {atlas_id, duration_ms, image, x, y, w, h}.
         Old atlas regions no longer referenced are removed.
 
         An optional hitbox is written verbatim after validation (4 numbers,
@@ -211,7 +190,7 @@ class SpriteConfig:
         if hitbox is not None:
             if not frames:
                 raise ValueError(f"Cannot save a hitbox for sprite '{sprite_name}' with no frames")
-            hitbox = list(self._parse_hitbox(sprite_name, hitbox, frames[0]["w"], frames[0]["h"]))
+            hitbox = list(self._parse_hitbox(sprite_name, hitbox, frames[0].w, frames[0].h))
 
         old_entry = self.sprites_data["sprites"].get(sprite_name, {})
         old_atlas_ids = {
@@ -219,7 +198,9 @@ class SpriteConfig:
         }
         self._remove_atlas_ids(old_atlas_ids)
 
-        yaml_frames = [{"atlas_id": f["atlas_id"], "duration_ms": f["duration_ms"]} for f in frames]
+        yaml_frames = [
+            {"atlas_id": frame.atlas_id, "duration_ms": frame.duration_ms} for frame in frames
+        ]
         entry = {"frames": yaml_frames}
         if hitbox is not None:
             entry["hitbox"] = list(hitbox)
@@ -228,11 +209,11 @@ class SpriteConfig:
         self.sprites_data["sprites"][sprite_name] = entry
 
         for frame in frames:
-            self.atlas_data.setdefault(frame["image"], {})[frame["atlas_id"]] = [
-                frame["x"],
-                frame["y"],
-                frame["w"],
-                frame["h"],
+            self.atlas_data.setdefault(frame.image, {})[frame.atlas_id] = [
+                frame.x,
+                frame.y,
+                frame.w,
+                frame.h,
             ]
         self._save_both()
 

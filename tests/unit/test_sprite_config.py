@@ -5,7 +5,21 @@ import json
 import pytest
 import yaml
 
+from quick_herbalist.core.frame import Frame
 from quick_herbalist.core.sprite_config import SpriteConfig, SpriteConfigError
+
+
+def _frame(atlas_id="frame_0", duration_ms=100, image="hero.png", x=0, y=0, w=32, h=32):
+    """Build a Frame fixture for SpriteConfig resolution and save tests."""
+    return Frame(
+        atlas_id=atlas_id,
+        duration_ms=duration_ms,
+        image=image,
+        x=x,
+        y=y,
+        w=w,
+        h=h,
+    )
 
 
 @pytest.fixture
@@ -53,24 +67,8 @@ def test_get_sprite_list_sorted(config):
 def test_resolve_frames_success(config):
     frames = config.resolve_frames("hero_run")
     assert frames == [
-        {
-            "atlas_id": "frame_0",
-            "duration_ms": 100,
-            "image": "hero.png",
-            "x": 0,
-            "y": 0,
-            "w": 32,
-            "h": 32,
-        },
-        {
-            "atlas_id": "frame_1",
-            "duration_ms": 200,
-            "image": "hero.png",
-            "x": 32,
-            "y": 0,
-            "w": 32,
-            "h": 32,
-        },
+        _frame(),
+        _frame("frame_1", 200, x=32),
     ]
 
 
@@ -439,24 +437,8 @@ def test_delete_unknown_sprite_is_noop(config):
 
 def test_save_sprite_frames_persists_both_files(config):
     frames = [
-        {
-            "atlas_id": "frame_0",
-            "duration_ms": 100,
-            "image": "hero.png",
-            "x": 0,
-            "y": 0,
-            "w": 32,
-            "h": 32,
-        },
-        {
-            "atlas_id": "frame_1",
-            "duration_ms": 150,
-            "image": "hero.png",
-            "x": 32,
-            "y": 0,
-            "w": 32,
-            "h": 32,
-        },
+        _frame(),
+        _frame("frame_1", 150, x=32),
     ]
     config.save_sprite_frames("hero_run", frames)
 
@@ -475,15 +457,7 @@ def test_save_sprite_frames_persists_both_files(config):
 
 def test_save_sprite_frames_removes_old_atlas_ids(config):
     frames = [
-        {
-            "atlas_id": "brand_new",
-            "duration_ms": 100,
-            "image": "other.png",
-            "x": 5,
-            "y": 6,
-            "w": 10,
-            "h": 12,
-        },
+        _frame("brand_new", image="other.png", x=5, y=6, w=10, h=12),
     ]
     config.save_sprite_frames("hero_run", frames)
 
@@ -508,17 +482,7 @@ def test_save_sprite_frames_preserves_hitbox(config_files):
             f,
         )
     config = SpriteConfig(yaml_path, atlas_path)
-    frames = [
-        {
-            "atlas_id": "frame_0",
-            "duration_ms": 100,
-            "image": "hero.png",
-            "x": 0,
-            "y": 0,
-            "w": 32,
-            "h": 32,
-        },
-    ]
+    frames = [_frame()]
 
     config.save_sprite_frames("hero_run", frames)
 
@@ -530,45 +494,13 @@ def test_save_sprite_frames_preserves_hitbox(config_files):
 
 def test_save_sprite_frames_without_hitbox_adds_none(config):
     """A sprite without a hitbox stays without one after saving frames."""
-    config.save_sprite_frames(
-        "hero_run",
-        [
-            {
-                "atlas_id": "frame_0",
-                "duration_ms": 100,
-                "image": "hero.png",
-                "x": 0,
-                "y": 0,
-                "w": 32,
-                "h": 32,
-            }
-        ],
-    )
+    config.save_sprite_frames("hero_run", [_frame()])
     assert "hitbox" not in config.sprites_data["sprites"]["hero_run"]
 
 
 def _frames_for_hero_run():
-    """Resolved working frame dicts for the hero_run fixture sprite."""
-    return [
-        {
-            "atlas_id": "frame_0",
-            "duration_ms": 100,
-            "image": "hero.png",
-            "x": 0,
-            "y": 0,
-            "w": 32,
-            "h": 32,
-        },
-        {
-            "atlas_id": "frame_1",
-            "duration_ms": 200,
-            "image": "hero.png",
-            "x": 0,
-            "y": 0,
-            "w": 32,
-            "h": 32,
-        },
-    ]
+    """Resolved Frames for the hero_run fixture sprite."""
+    return [_frame(), _frame("frame_1", 200)]
 
 
 def test_save_sprite_frames_round_trip_hitbox(config_files):
@@ -600,21 +532,7 @@ def test_save_sprite_frames_updates_hitbox(config_files):
         )
 
     config = SpriteConfig(yaml_path, atlas_path)
-    config.save_sprite_frames(
-        "hero_run",
-        [
-            {
-                "atlas_id": "frame_0",
-                "duration_ms": 100,
-                "image": "hero.png",
-                "x": 0,
-                "y": 0,
-                "w": 32,
-                "h": 32,
-            }
-        ],
-        hitbox=[2, 3, 4, 5],
-    )
+    config.save_sprite_frames("hero_run", [_frame()], hitbox=[2, 3, 4, 5])
 
     assert config.sprites_data["sprites"]["hero_run"]["hitbox"] == [2, 3, 4, 5]
 

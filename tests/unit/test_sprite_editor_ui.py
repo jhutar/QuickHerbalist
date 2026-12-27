@@ -176,6 +176,7 @@ sys.modules["kivy.core.image"].Image = MockCoreImage
 
 
 # 2. Import components under test now that mocks are active
+from quick_herbalist.core.frame import Frame  # noqa: E402
 from quick_herbalist.tools.sprite_editor.ui.main_layout import SpriteEditorMainLayout  # noqa: E402
 from quick_herbalist.tools.sprite_editor.ui.preview import SpritePreviewWidget  # noqa: E402
 from quick_herbalist.tools.sprite_editor.ui.sequence_editor import (  # noqa: E402
@@ -262,13 +263,14 @@ def test_main_layout_load_and_select_sprite(mock_get_asset_path):
 
         # Verify editor loaded frames correctly
         assert len(layout.editor.frames) == 1
-        assert layout.editor.frames[0]["atlas_id"] == "frame_0"
-        assert layout.editor.frames[0]["duration_ms"] == 100
-        assert layout.editor.frames[0]["image"] == "hero.png"
-        assert layout.editor.frames[0]["x"] == 0
-        assert layout.editor.frames[0]["y"] == 0
-        assert layout.editor.frames[0]["w"] == 32
-        assert layout.editor.frames[0]["h"] == 32
+        frame = layout.editor.frames[0]
+        assert frame.atlas_id == "frame_0"
+        assert frame.duration_ms == 100
+        assert frame.image == "hero.png"
+        assert frame.x == 0
+        assert frame.y == 0
+        assert frame.w == 32
+        assert frame.h == 32
 
 
 def test_sequence_editor_add_frame_auto_advance(mock_get_asset_path):
@@ -277,15 +279,15 @@ def test_sequence_editor_add_frame_auto_advance(mock_get_asset_path):
     editor.set_sprite_name("hero_run")
 
     initial_frames = [
-        {
-            "atlas_id": "frame_0",
-            "duration_ms": 100,
-            "image": "hero.png",
-            "x": 10,
-            "y": 20,
-            "w": 32,
-            "h": 64,
-        }
+        Frame(
+            atlas_id="frame_0",
+            duration_ms=100,
+            image="hero.png",
+            x=10,
+            y=20,
+            w=32,
+            h=64,
+        )
     ]
     editor.load_frames(initial_frames)
 
@@ -298,12 +300,12 @@ def test_sequence_editor_add_frame_auto_advance(mock_get_asset_path):
     # Assert second frame is added and auto-advanced
     assert len(editor.frames) == 2
     new_frame = editor.frames[1]
-    assert new_frame["image"] == "hero.png"
-    assert new_frame["duration_ms"] == 100
-    assert new_frame["x"] == 10 + 32  # Advanced by width
-    assert new_frame["y"] == 20
-    assert new_frame["w"] == 32
-    assert new_frame["h"] == 64
+    assert new_frame.image == "hero.png"
+    assert new_frame.duration_ms == 100
+    assert new_frame.x == 10 + 32  # Advanced by width
+    assert new_frame.y == 20
+    assert new_frame.w == 32
+    assert new_frame.h == 64
 
 
 def test_main_layout_create_and_delete_sprite(mock_get_asset_path):
@@ -336,15 +338,15 @@ def test_main_layout_save_sprite(mock_get_asset_path):
 
         # Modify and add frame in sequence editor
         layout.editor.frames.append(
-            {
-                "atlas_id": "frame_1",
-                "duration_ms": 150,
-                "image": "hero.png",
-                "x": 32,
-                "y": 0,
-                "w": 32,
-                "h": 32,
-            }
+            Frame(
+                atlas_id="frame_1",
+                duration_ms=150,
+                image="hero.png",
+                x=32,
+                y=0,
+                w=32,
+                h=32,
+            )
         )
 
         # Trigger save
@@ -377,15 +379,15 @@ def test_save_button_triggers_on_save_callback(mock_get_asset_path):
 
         # Modify frames
         layout.editor.frames = [
-            {
-                "atlas_id": "frame_0",
-                "duration_ms": 500,
-                "image": "hero.png",
-                "x": 0,
-                "y": 0,
-                "w": 32,
-                "h": 32,
-            }
+            Frame(
+                atlas_id="frame_0",
+                duration_ms=500,
+                image="hero.png",
+                x=0,
+                y=0,
+                w=32,
+                h=32,
+            )
         ]
 
         # Trigger button save
@@ -406,46 +408,46 @@ def test_sequence_editor_reorder_frames():
     editor.set_sprite_name("hero_run")
 
     initial_frames = [
-        {
-            "atlas_id": "frame_0",
-            "duration_ms": 100,
-            "image": "hero.png",
-            "x": 0,
-            "y": 0,
-            "w": 32,
-            "h": 32,
-        },
-        {
-            "atlas_id": "frame_1",
-            "duration_ms": 200,
-            "image": "hero.png",
-            "x": 32,
-            "y": 0,
-            "w": 32,
-            "h": 32,
-        },
-        {
-            "atlas_id": "frame_2",
-            "duration_ms": 300,
-            "image": "hero.png",
-            "x": 64,
-            "y": 0,
-            "w": 32,
-            "h": 32,
-        },
+        Frame(
+            atlas_id="frame_0",
+            duration_ms=100,
+            image="hero.png",
+            x=0,
+            y=0,
+            w=32,
+            h=32,
+        ),
+        Frame(
+            atlas_id="frame_1",
+            duration_ms=200,
+            image="hero.png",
+            x=32,
+            y=0,
+            w=32,
+            h=32,
+        ),
+        Frame(
+            atlas_id="frame_2",
+            duration_ms=300,
+            image="hero.png",
+            x=64,
+            y=0,
+            w=32,
+            h=32,
+        ),
     ]
     editor.load_frames(initial_frames)
     assert len(editor.frames) == 3
 
     # Move index 1 (frame_1) up
     editor.move_frame_up(1)
-    assert editor.frames[0]["atlas_id"] == "frame_1"
-    assert editor.frames[1]["atlas_id"] == "frame_0"
+    assert editor.frames[0].atlas_id == "frame_1"
+    assert editor.frames[1].atlas_id == "frame_0"
 
     # Move index 1 (now frame_0) down
     editor.move_frame_down(1)
-    assert editor.frames[1]["atlas_id"] == "frame_2"
-    assert editor.frames[2]["atlas_id"] == "frame_0"
+    assert editor.frames[1].atlas_id == "frame_2"
+    assert editor.frames[2].atlas_id == "frame_0"
 
 
 def test_sequence_editor_load_hitbox_shows_fields():
@@ -500,22 +502,22 @@ def test_save_sequence_passes_hitbox_to_callback():
     )
     editor.load_hitbox([4, 7, 20, 18])
     editor.frames = [
-        {
-            "atlas_id": "frame_0",
-            "duration_ms": 100,
-            "image": "hero.png",
-            "x": 0,
-            "y": 0,
-            "w": 32,
-            "h": 32,
-        }
+        Frame(
+            atlas_id="frame_0",
+            duration_ms=100,
+            image="hero.png",
+            x=0,
+            y=0,
+            w=32,
+            h=32,
+        )
     ]
 
     editor.save_sequence(None)
 
     assert len(saved) == 1
     assert saved[0][0] == "hero_run"
-    assert saved[0][1][0]["atlas_id"] == "frame_0"
+    assert saved[0][1][0].atlas_id == "frame_0"
     assert saved[0][2] == [4, 7, 20, 18]
 
 

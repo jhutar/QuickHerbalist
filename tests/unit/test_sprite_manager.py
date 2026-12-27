@@ -207,8 +207,8 @@ def test_cheer_sprite_uses_dedicated_art_not_hero_frames():
     from quick_herbalist.core.sprite_config import SpriteConfig
 
     config = SpriteConfig()
-    hero_ids = {frame["atlas_id"] for frame in config.resolve_frames("hero_sprite")}
-    cheer_ids = {frame["atlas_id"] for frame in config.resolve_frames("cheer_sprite")}
+    hero_ids = {frame.atlas_id for frame in config.resolve_frames("hero_sprite")}
+    cheer_ids = {frame.atlas_id for frame in config.resolve_frames("cheer_sprite")}
     assert cheer_ids.isdisjoint(hero_ids)
     assert all(not atlas_id.startswith("hero_frame_") for atlas_id in cheer_ids)
 

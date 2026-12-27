@@ -1,7 +1,8 @@
 from kivy.clock import Clock
-from kivy.core.image import Image as CoreImage
 from kivy.graphics import Color, Rectangle
 from kivy.uix.widget import Widget
+
+from quick_herbalist.core.frame import Frame
 
 
 class AnimationStateController:
@@ -11,14 +12,14 @@ class AnimationStateController:
     and frame transitions in isolation.
     """
 
-    def __init__(self, frames_data: list[dict] = None):
-        """Initialize with optional frames data and reset animation state."""
+    def __init__(self, frames_data: list[Frame] = None):
+        """Initialize with optional Frame values and reset animation state."""
         self.frames_data = frames_data or []
         self.current_frame_index = 0
         self.current_time = 0.0  # in ms
 
-    def set_frames(self, frames_data: list[dict]):
-        """Replace current frames and reset animation state."""
+    def set_frames(self, frames_data: list[Frame]):
+        """Replace current Frame values and reset animation state."""
         self.frames_data = frames_data or []
         self.current_frame_index = 0
         self.current_time = 0.0
@@ -37,8 +38,8 @@ class AnimationStateController:
 
         # Convert delta-time from seconds to milliseconds
         self.current_time += dt * 1000.0
-        frame_info = self.frames_data[self.current_frame_index % len(self.frames_data)]
-        duration = frame_info.get("duration_ms", 100)
+        frame = self.frames_data[self.current_frame_index % len(self.frames_data)]
+        duration = frame.duration_ms
 
         if self.current_time >= duration:
             self.current_time = 0.0
@@ -49,13 +50,10 @@ class AnimationStateController:
 
 
 class AnimatedSprite(Widget):
-    """Widget that renders an animated sprite from resolved frame dicts."""
+    """Widget that renders an animated sprite from resolved Frame values."""
 
     def __init__(self, sprite_name, frames_data, **kwargs):
-        """Create widget with sprite name and resolved frame dicts.
-
-        Each frame dict: {atlas_id, image, x, y, w, h, duration_ms}.
-        """
+        """Create widget with sprite name and resolved Frame values."""
         super().__init__(**kwargs)
         self.sprite_name = sprite_name
         self.frames_data = frames_data or []
@@ -103,15 +101,10 @@ class AnimatedSprite(Widget):
         self.rect.size = self.size
 
     def _load_frame(self, index):
-        """Load frame texture from the resolved region and update widget size."""
-        from quick_herbalist.core.config_parser import get_asset_path
-
-        frame_info = self.frames_data[index]
-        core_img = CoreImage(get_asset_path(frame_info["image"]))
+        """Load Frame texture region and update widget size."""
+        frame = self.frames_data[index]
         # Widget size is owned by the caller; the texture stretches to fit it.
-        self.rect.texture = core_img.texture.get_region(
-            frame_info["x"], frame_info["y"], frame_info["w"], frame_info["h"]
-        )
+        self.rect.texture = frame.texture()
         self.rect.size = self.size
 
     def update(self, dt):

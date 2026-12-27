@@ -54,13 +54,16 @@ kivy_core_image_module.Image = MagicMock()
 
 # Now import the class safely
 from quick_herbalist.core.animated_sprite import AnimationStateController  # noqa: E402
+from quick_herbalist.core.frame import Frame  # noqa: E402
+
+
+def _frame(atlas_id, duration_ms):
+    """Build a minimal Frame for controller timing tests."""
+    return Frame(atlas_id=atlas_id, image="sheet.png", x=0, y=0, w=1, h=1, duration_ms=duration_ms)
 
 
 def test_controller_initialization():
-    frames = [
-        {"atlas_id": "frame_0", "duration_ms": 100},
-        {"atlas_id": "frame_1", "duration_ms": 200},
-    ]
+    frames = [_frame("frame_0", 100), _frame("frame_1", 200)]
     controller = AnimationStateController(frames)
     assert controller.current_frame_index == 0
     assert controller.current_time == 0.0
@@ -74,10 +77,7 @@ def test_controller_tick_no_frames():
 
 
 def test_controller_tick_advances_index():
-    frames = [
-        {"atlas_id": "frame_0", "duration_ms": 100},
-        {"atlas_id": "frame_1", "duration_ms": 200},
-    ]
+    frames = [_frame("frame_0", 100), _frame("frame_1", 200)]
     controller = AnimationStateController(frames)
 
     # Tick by 50ms - does not cross 100ms threshold
@@ -94,11 +94,7 @@ def test_controller_tick_advances_index():
 
 
 def test_controller_tick_multi_step_frame_advance():
-    frames = [
-        {"atlas_id": "frame_0", "duration_ms": 50},
-        {"atlas_id": "frame_1", "duration_ms": 50},
-        {"atlas_id": "frame_2", "duration_ms": 50},
-    ]
+    frames = [_frame("frame_0", 50), _frame("frame_1", 50), _frame("frame_2", 50)]
     controller = AnimationStateController(frames)
 
     # Tick by 120ms (crosses frame_0)
@@ -112,7 +108,7 @@ def test_controller_set_frames():
     controller = AnimationStateController()
     assert len(controller.frames_data) == 0
 
-    frames = [{"atlas_id": "frame_0", "duration_ms": 100}]
+    frames = [_frame("frame_0", 100)]
     controller.set_frames(frames)
     assert controller.frames_data == frames
     assert controller.current_frame_index == 0
