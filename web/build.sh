@@ -8,8 +8,8 @@ ROOT="$(cd .. && pwd)"
 
 PYODIDE_VERSION="0.29.5"  # cp313 line; matches the kivy WASM wheel (314.x is py3.14)
 # Kivy 3.0.0.dev0 WASM wheel, built by kivy-school CI from psychowasp/kivy
-# branch "wasm-support". Pinned by build commit.
-KIVY_WHEEL_URL="https://kivy-school.github.io/kivy-browser/wheels/97d713a6f350/kivy-3.0.0.dev0-cp313-cp313-pyemscripten_2025_0_wasm32.whl"
+# branch "wasm-support". Path hash and sha256 follow the latest kivy-browser Pages build.
+KIVY_WHEEL_URL="https://kivy-school.github.io/kivy-browser/wheels/c7f50f3e84a3/kivy-3.0.0.dev0-cp313-cp313-pyemscripten_2025_0_wasm32.whl"
 KIVY_WHEEL="kivy-3.0.0.dev0-cp313-cp313-pyemscripten_2025_0_wasm32.whl"
 PYODIDE_BASE="https://cdn.jsdelivr.net/pyodide/v${PYODIDE_VERSION}/full"
 # pyodide C build of the app's only third-party dependency
@@ -50,7 +50,7 @@ for f in pyodide.js pyodide.asm.js pyodide.asm.wasm python_stdlib.zip pyodide-lo
   curl -fsSL -o "dist/pyodide/$f" "$PYODIDE_BASE/$f"
 done
 
-verify "97d713a6f350b97a14242ff79a5be2663fc073e545b4e15fe2fa51c417291161" "dist/$KIVY_WHEEL"
+verify "c7f50f3e84a38d1e3ba539e6d97ba3e2d1435ae5b32087d4a27e347e704d2402" "dist/$KIVY_WHEEL"
 verify "20b40e900704ae4e204a9978d9806f148205df4cbdf44b5eb73a189254a72757" "dist/$PYYAML_WHEEL"
 verify "7ce71b6880181241cf7ac8697a2f1eb6a8bd9b429f7ad6d27b8db9ba5f1c2d25" "dist/$FILETYPE_WHEEL"
 verify "7f832a350240263d9946a9c3c877f7bcdab6c37d6dc65f72cd3be5905dca62dd" dist/pyodide/pyodide.js
