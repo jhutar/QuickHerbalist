@@ -184,6 +184,17 @@ def test_real_assets_integrity_and_instantiation():
         assert sprite.sprite_name == sprite_name
 
 
+def test_cheer_sprite_uses_dedicated_art_not_hero_frames():
+    """Cheer animation must not regress to the hero run-frame placeholder."""
+    from quick_herbalist.core.sprite_config import SpriteConfig
+
+    config = SpriteConfig()
+    hero_ids = {frame["atlas_id"] for frame in config.resolve_frames("hero_sprite")}
+    cheer_ids = {frame["atlas_id"] for frame in config.resolve_frames("cheer_sprite")}
+    assert cheer_ids.isdisjoint(hero_ids)
+    assert all(not atlas_id.startswith("hero_frame_") for atlas_id in cheer_ids)
+
+
 def test_animated_sprite_keeps_widget_size_on_frame_reload(dummy_configs):
     """Frame reloads must not clobber a caller-set widget size; the rect follows it."""
     yaml_path, atlas_path = dummy_configs
