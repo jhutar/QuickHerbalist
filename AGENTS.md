@@ -46,4 +46,4 @@ Yes: "Bug in auth middleware. Token expiry check use `<` not `<=`. Fix:"
 2. Code: Implement the solution following the plan and core rules.
 3. Self-Review: Once finished, evaluate your code as if submitting a pull request for a senior code review. Fix any hidden complexities, tight coupling, or naming inconsistencies you find.
 4. Verify: Run `make test` and `make check-all`.
-5. Commit: Commit changes with `git commit --trailer Generated-by:<model> -m "<message>"` and cleanup temporary files if any.
+5. Commit: Commit changes directly to `main`; do not create pull requests, even when working on GitHub issues. Use `git commit --trailer Generated-by:<model> -m "<message>"`, include `fixes #<n>` or `closes #<n>` in the commit message to auto-close the issue when working on a specific GitHub issue, and clean up temporary files if any.
