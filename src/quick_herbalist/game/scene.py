@@ -34,6 +34,8 @@ HINT_TRIGGER_DEPTH = 100
 HINT_CLOSE_KEYS = ("escape", "enter", "spacebar")
 # Poll interval (seconds) a spawn waits in while a hint box pauses the run.
 HINT_SPAWN_POLL = 0.1
+# Full cheer animation loops shown before switching to the win screen.
+VICTORY_CHEER_LOOPS = 3
 
 
 class SpawnPacer:
@@ -435,7 +437,8 @@ class GameView(Widget):
         except Exception as e:
             logger.error("Failed to save profile on win: %s", e)
         self.hero.play_cheer(self.sprite_manager)
-        Clock.schedule_once(self._show_won_screen, self.sprite_manager.duration("cheer_sprite"))
+        cheer_duration = self.sprite_manager.duration("cheer_sprite") * VICTORY_CHEER_LOOPS
+        Clock.schedule_once(self._show_won_screen, cheer_duration)
 
     def _show_won_screen(self, dt):
         """Switch to the win screen once the cheer finished; no-op if the run was left."""

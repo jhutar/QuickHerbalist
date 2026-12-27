@@ -1099,12 +1099,12 @@ def test_game_won_saves_profile_then_delays_switch_for_cheer():
     view.profile_manager.add_flowers.assert_called_once_with("bluebell_sprite", 3)
     # Hero swapped to the cheer animation.
     assert view.hero.sprite is cheer
-    # Switch not executed yet; scheduled at the full cheer length.
+    # Switch not executed yet; scheduled after three full cheer loops.
     assert app.root.current == "game"
     calls = kivy_clock_module.Clock.schedule_once.call_args_list
     assert len(calls) == 1
     callback, delay = calls[0].args
-    assert delay == 0.9
+    assert delay == 2.7
 
     callback(0.0)
 
