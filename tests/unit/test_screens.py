@@ -27,10 +27,16 @@ class FakeScreen:
         self.manager = MagicMock()
         self.ids = MagicMock()
         self._keyboard = None
+        self.widgets = []
+
+    def add_widget(self, widget):
+        """Mirror Kivy Screen: track added widgets."""
+        self.widgets.append(widget)
 
     def remove_widget(self, widget):
         """Mirror Kivy Screen: accept widget removal without tracking."""
-        pass
+        if widget in self.widgets:
+            self.widgets.remove(widget)
 
 
 kivy_app_module.App = MagicMock()
@@ -691,6 +697,174 @@ def test_game_screen_leave_shuts_down_game_view():
 
     view.stop_game.assert_called_once_with()
     view.shutdown.assert_called_once_with()
+
+
+def _screen_level(background="lvl_bg"):
+    """Build a minimal LevelDefinition for GameScreen entry tests."""
+    from quick_herbalist.core.level_config import LevelDefinition
+
+    return LevelDefinition(
+        name="level1",
+        background=background,
+        distance=1000.0,
+        start_speed=3.0,
+        max_speed=15.0,
+        entities=(),
+    )
+
+
+def _setup_game_screen_app():
+    """Build a fake app whose sprite manager returns real geometry data."""
+    from types import SimpleNamespace
+
+    from quick_herbalist.run import SpriteGeometry
+
+    app = _make_app()
+    app.levels = [_screen_level()]
+    app.selected_level_number = 1
+    app.recipes = []
+    app.profile_manager.get_run_loadout.return_value = [None, None, None]
+    app.profile_manager.hints_enabled.return_value = True
+    app.profile_manager.get_seen_entities.return_value = []
+    app.profile_manager.active_character_name = "herb"
+    geometry = SpriteGeometry(region_size=(128, 128), hitbox=(0, 0, 128, 128))
+    app.sprite_manager.geometry.side_effect = lambda name: geometry
+    app.sprite_manager.get.return_value = MagicMock()
+    app.root = SimpleNamespace(current="game", get_screen=MagicMock())
+    return app
+
+
+def test_game_screen_enter_builds_run_and_game_view():
+    """GameScreen entry constructs the Kivy-free Run and its GameView adapter."""
+    from quick_herbalist.game import scene as game_scene
+    from quick_herbalist.game.scene import GameView
+    from quick_herbalist.run import Run
+    from quick_herbalist.screens.game_flow import GameScreen
+
+    app = _setup_game_screen_app()
+    screen = GameScreen()
+    game_scene.Clock.reset_mock()
+    screen.on_enter()
+
+    assert isinstance(screen.run, Run)
+    assert isinstance(screen.game_view, GameView)
+    assert screen.game_view.run is screen.run
+    assert screen.game_view in screen.widgets
+    app.sprite_manager.geometry.assert_called_once_with("hero_sprite")
+    game_scene.Clock.schedule_interval.assert_called_once()
+
+
+def test_game_screen_forwards_hint_and_slot_events_to_profile():
+    """Hint triggers and slot uses from the run become profile writes."""
+    from quick_herbalist.run import HintDue, RunEvents
+    from quick_herbalist.screens.game_flow import GameScreen
+
+    app = _setup_game_screen_app()
+    screen = GameScreen()
+    events = RunEvents(
+        hints_triggered=[HintDue("stone", "lvl_stone")],
+        slot_used=(1, "potion_magnetism"),
+    )
+    screen._on_run_events(events)
+
+    app.profile_manager.mark_entity_seen.assert_called_once_with("stone")
+    app.profile_manager.use_run_slot.assert_called_once_with(1)
+
+
+def test_game_screen_win_saves_profile_then_delays_switch_for_cheer():
+    """Win: profile saved immediately, hero cheers, switch waits cheer length."""
+    from quick_herbalist.run import Outcome, RunEvents, RunOutcome
+    from quick_herbalist.screens import game_flow
+
+    app = _setup_game_screen_app()
+    app.sprite_manager.duration.return_value = 0.9
+    screen = game_flow.GameScreen()
+    screen.game_view = MagicMock()
+    outcome = RunOutcome(
+        result=Outcome.WON,
+        score=7,
+        distance=12.5,
+        harvest={"bluebell_sprite": 3},
+    )
+    game_flow.Clock.reset_mock()
+
+    screen._on_run_events(RunEvents(outcome=outcome))
+
+    app.profile_manager.complete_level.assert_called_once_with()
+    app.profile_manager.add_flowers.assert_called_once_with("bluebell_sprite", 3)
+    screen.game_view.play_cheer.assert_called_once_with()
+    assert app.root.current == "game"
+    calls = game_flow.Clock.schedule_once.call_args_list
+    assert len(calls) == 1
+    callback, delay = calls[0].args
+    assert delay == 2.7
+
+    callback(0.0)
+
+    assert app.root.current == "game_won"
+    won_screen = app.root.get_screen.return_value
+    assert won_screen.score == 7
+    assert won_screen.harvest == {"bluebell_sprite": 3}
+
+
+def test_game_screen_win_switch_noop_when_run_left_during_cheer():
+    """Leaving the run mid-cheer must not yank the player to game_won later."""
+    from quick_herbalist.run import Outcome, RunEvents, RunOutcome
+    from quick_herbalist.screens import game_flow
+
+    app = _setup_game_screen_app()
+    app.sprite_manager.duration.return_value = 0.9
+    screen = game_flow.GameScreen()
+    screen.game_view = MagicMock()
+    outcome = RunOutcome(Outcome.WON, 7, 12.5, {})
+    game_flow.Clock.reset_mock()
+    screen._on_run_events(RunEvents(outcome=outcome))
+    callback = game_flow.Clock.schedule_once.call_args.args[0]
+
+    app.root.current = "quit"
+    callback(0.0)
+
+    assert app.root.current == "quit"
+
+
+def test_game_screen_over_switches_immediately_without_cheer():
+    """Game over: no cheer, no delay, and no scheduled switch."""
+    from quick_herbalist.run import Outcome, RunEvents, RunOutcome
+    from quick_herbalist.screens import game_flow
+
+    app = _setup_game_screen_app()
+    screen = game_flow.GameScreen()
+    screen.game_view = MagicMock()
+    outcome = RunOutcome(Outcome.LOST, 3, 12.5, {})
+    game_flow.Clock.reset_mock()
+
+    screen._on_run_events(RunEvents(outcome=outcome))
+
+    assert app.root.current == "game_over"
+    go_screen = app.root.get_screen.return_value
+    assert go_screen.score == 3
+    assert go_screen.distance == 12.5
+    screen.game_view.play_cheer.assert_not_called()
+    game_flow.Clock.schedule_once.assert_not_called()
+
+
+def test_game_screen_leave_cancels_pending_win_switch():
+    """Leaving during the cheer cancels the scheduled win screen switch."""
+    from quick_herbalist.run import Outcome, RunEvents, RunOutcome
+    from quick_herbalist.screens import game_flow
+
+    app = _setup_game_screen_app()
+    app.sprite_manager.duration.return_value = 0.9
+    screen = game_flow.GameScreen()
+    screen.game_view = MagicMock()
+    game_flow.Clock.reset_mock()
+    screen._on_run_events(RunEvents(outcome=RunOutcome(Outcome.WON, 1, 1.0, {})))
+    scheduled = game_flow.Clock.schedule_once.return_value
+
+    screen.on_leave()
+
+    game_flow.Clock.unschedule.assert_called_once_with(scheduled)
+    assert screen._win_switch_event is None
 
 
 def _kv_button_block(kv_text, button_id):

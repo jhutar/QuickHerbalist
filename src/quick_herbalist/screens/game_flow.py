@@ -1,33 +1,112 @@
 """In-run flow screens: game view host, level completed, game over."""
 
+import logging
+from functools import partial
+
 from kivy.app import App
+from kivy.clock import Clock
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.label import Label
 
+from quick_herbalist.core.level_config import level_for
 from quick_herbalist.game.scene import GameView
 from quick_herbalist.localization import _
+from quick_herbalist.run import Outcome, Run
 from quick_herbalist.screens.base import KeyboardScreen, load_screen_kv
+
+logger = logging.getLogger(__name__)
+
+# Full cheer animation loops shown before switching to the win screen.
+VICTORY_CHEER_LOOPS = 3
 
 
 class GameScreen(KeyboardScreen):
-    """Screen displaying the game view."""
+    """Screen displaying the game view and owning profile and screen flow."""
+
+    _win_switch_event = None
 
     def on_enter(self):
-        """Initialize the game view and start the run on entry."""
+        """Build the run for this level, create the view, and start the loop."""
         super().on_enter()
         app = App.get_running_app()
-        self.game_view = GameView(
-            app.profile_manager,
-            app.sprite_manager,
-            app.levels,
-            level_number=app.selected_level_number,
+        level_number = app.selected_level_number or app.profile_manager.next_level_number()
+        level = level_for(app.levels, level_number)
+        self.run = Run(
+            level,
             recipes=app.recipes,
+            loadout=app.profile_manager.get_run_loadout(),
+            hints_enabled=app.profile_manager.hints_enabled(),
+            seen_entities=app.profile_manager.get_seen_entities(),
+            geometry=self._build_geometry(app.sprite_manager, level),
+        )
+        self._win_switch_event = None
+        self.game_view = GameView(
+            self.run,
+            app.sprite_manager,
+            on_events=self._on_run_events,
+            character_name=app.profile_manager.active_character_name,
+            level_number=level_number,
         )
         self.add_widget(self.game_view)
         self.game_view.start_game()
 
+    def _build_geometry(self, sprite_manager, level):
+        """Build the Sprite geometry lookup needed by the run."""
+        names = {"hero_sprite"} | {entity.sprite for entity in level.entities}
+        return {name: sprite_manager.geometry(name) for name in sorted(names)}
+
+    def _on_run_events(self, events):
+        """Apply profile effects and outcomes reported by the game view."""
+        app = App.get_running_app()
+        for hint in events.hints_triggered:
+            app.profile_manager.mark_entity_seen(hint.entity_type)
+        if events.slot_used is not None:
+            slot_index, _potion_id = events.slot_used
+            app.profile_manager.use_run_slot(slot_index)
+        if events.outcome is not None:
+            self._handle_outcome(events.outcome)
+
+    def _handle_outcome(self, outcome):
+        """Save a win or switch immediately to game over on a loss."""
+        if outcome.result == Outcome.LOST:
+            self._show_game_over(outcome)
+            return
+        app = App.get_running_app()
+        try:
+            app.profile_manager.complete_level()
+            for sprite, count in outcome.harvest.items():
+                app.profile_manager.add_flowers(sprite, count)
+        except Exception as e:
+            logger.error("Failed to save profile on win: %s", e)
+        self.game_view.play_cheer()
+        delay = app.sprite_manager.duration("cheer_sprite") * VICTORY_CHEER_LOOPS
+        self._win_switch_event = Clock.schedule_once(partial(self._show_won_screen, outcome), delay)
+
+    def _show_game_over(self, outcome):
+        """Switch immediately to the game over screen with run stats."""
+        app = App.get_running_app()
+        go_screen = app.root.get_screen("game_over")
+        go_screen.score = outcome.score
+        go_screen.distance = outcome.distance
+        app.root.current = "game_over"
+
+    def _show_won_screen(self, outcome, dt):
+        """Switch to the win screen after the cheer; no-op if the run was left."""
+        self._win_switch_event = None
+        app = App.get_running_app()
+        if app.root.current != "game":
+            return
+        won_screen = app.root.get_screen("game_won")
+        won_screen.score = outcome.score
+        won_screen.harvest = dict(outcome.harvest)
+        app.root.current = "game_won"
+
     def on_leave(self):
-        """Stop the game and remove the game view on leave."""
+        """Cancel pending win switch, stop the run, and remove the game view."""
+        event = getattr(self, "_win_switch_event", None)
+        if event is not None:
+            Clock.unschedule(event)
+            self._win_switch_event = None
         self.game_view.stop_game()
         self.game_view.shutdown()
         self.remove_widget(self.game_view)

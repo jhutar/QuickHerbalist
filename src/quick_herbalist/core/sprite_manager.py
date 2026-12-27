@@ -3,6 +3,7 @@
 from quick_herbalist.core.animated_sprite import AnimatedSprite
 from quick_herbalist.core.config_parser import get_asset_path
 from quick_herbalist.core.sprite_config import SpriteConfig
+from quick_herbalist.run import SpriteGeometry
 
 
 class SpriteManager:
@@ -35,3 +36,11 @@ class SpriteManager:
         """Return the sprite's full playback time in seconds (one loop)."""
         frames = self.config.resolve_frames(sprite_name)
         return sum(frame["duration_ms"] for frame in frames) / 1000.0
+
+    def geometry(self, sprite_name: str) -> SpriteGeometry:
+        """Return first-Frame region size and hitbox data for collision scaling."""
+        frames = self.config.resolve_frames(sprite_name)
+        return SpriteGeometry(
+            region_size=(frames[0]["w"], frames[0]["h"]),
+            hitbox=self.config.resolve_hitbox(sprite_name),
+        )

@@ -134,6 +134,26 @@ def test_sprite_manager_duration_sums_frame_times(dummy_configs):
     assert sm.duration("hero_run") == 0.2  # two 100 ms frames
 
 
+def test_sprite_manager_geometry_returns_region_and_hitbox(dummy_configs):
+    """geometry() gives first-Frame region size and resolved hitbox for run scaling."""
+    from quick_herbalist.run import SpriteGeometry
+
+    yaml_path, atlas_path = dummy_configs
+    sm = SpriteManager(yaml_path, atlas_path)
+    assert sm.geometry("hero_run") == SpriteGeometry(
+        region_size=(32, 32),
+        hitbox=(0, 0, 32, 32),
+    )
+
+
+def test_sprite_manager_geometry_unknown_sprite_raises(dummy_configs):
+    """geometry() of an unknown sprite fails fast, like get()."""
+    yaml_path, atlas_path = dummy_configs
+    sm = SpriteManager(yaml_path, atlas_path)
+    with pytest.raises(ValueError, match="not found"):
+        sm.geometry("non_existent")
+
+
 def test_sprite_manager_duration_unknown_sprite_raises(dummy_configs):
     """duration() of an unknown sprite fails fast, like get()."""
     yaml_path, atlas_path = dummy_configs

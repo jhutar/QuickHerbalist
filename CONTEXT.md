@@ -13,3 +13,9 @@ A standalone desktop application (separate from the main game) used by developer
 A single static image within a Sprite's animation sequence. It consists of:
 - A reference to a texture region (backed by a Kivy Atlas).
 - A duration (e.g., 250ms) indicating how long the frame is displayed before moving to the next.
+
+## Run
+One play of a level, from start to win or lose outcome. It owns the hero, live Entities, spawn pacing, active potion effects, tutorial hint state, score and harvest.
+
+## Entity
+A spawnable thing in a Run (flower, stone, rock, spider, hill) with position, hitbox and per-type rules such as collect, damage, chase or slow.
