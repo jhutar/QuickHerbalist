@@ -188,9 +188,7 @@ def test_real_assets_integrity_and_instantiation():
     assert os.path.exists(atlas_path), f"sprites.atlas does not exist at {atlas_path}"
 
     # 2. Assert they are consistent and valid
-    assert SpriteConfig.validate(yaml_path, atlas_path) is True, (
-        "Project configurations in assets/ are inconsistent!"
-    )
+    SpriteConfig.validate(yaml_path, atlas_path)
 
     # 3. Assert SpriteManager successfully instantiates and loads them by default
     sm = SpriteManager()

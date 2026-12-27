@@ -7,7 +7,7 @@ from kivy.uix.label import Label
 from kivy.uix.popup import Popup
 
 from quick_herbalist.core.config_parser import get_asset_path
-from quick_herbalist.core.sprite_config import SpriteConfig
+from quick_herbalist.core.sprite_config import SpriteConfig, SpriteConfigError
 from quick_herbalist.tools.sprite_editor.ui.main_layout import SpriteEditorMainLayout
 
 
@@ -29,7 +29,9 @@ class SpriteEditorApp(App):
         """Validate sprites.yaml and sprites.atlas consistency; show error popup on mismatch."""
         # If files exist and are invalid, show a warning.
         if os.path.exists(self.yaml_path) and os.path.exists(self.atlas_path):
-            if not SpriteConfig.validate(self.yaml_path, self.atlas_path):
+            try:
+                SpriteConfig.validate(self.yaml_path, self.atlas_path)
+            except SpriteConfigError:
                 self._show_error_popup()
 
     def _show_error_popup(self):

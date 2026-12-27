@@ -5,7 +5,7 @@ import json
 import pytest
 import yaml
 
-from quick_herbalist.core.sprite_config import SpriteConfig
+from quick_herbalist.core.sprite_config import SpriteConfig, SpriteConfigError
 
 
 @pytest.fixture
@@ -166,6 +166,18 @@ def test_resolve_hitbox_unknown_sprite_raises(config):
         ),  # atlas rect with the wrong number of values
         (
             "hero_run",
+            None,
+            {"hero.png": {"frame_0": [0, -1, 32, 32]}},
+            "Invalid atlas region",
+        ),  # atlas rect with a negative coordinate
+        (
+            "hero_run",
+            None,
+            {"hero.png": {"frame_0": [0, 0, 32, "x"]}},
+            "Invalid atlas region",
+        ),  # atlas rect with a non-numeric coordinate
+        (
+            "hero_run",
             {"sprites": {"hero_run": {"frames": [{"atlas_id": "frame_0"}]}}},
             None,
             "duration_ms",
@@ -183,6 +195,8 @@ def test_resolve_hitbox_unknown_sprite_raises(config):
         "frame_without_atlas_id",
         "unknown_atlas_id",
         "invalid_region",
+        "negative_region",
+        "non_numeric_region",
         "missing_duration_ms",
         "zero_duration_ms",
     ],
@@ -231,9 +245,21 @@ def temp_assets_dir(tmp_path):
 @pytest.mark.parametrize(
     ("yaml_data", "atlas_data", "expected"),
     [
-        ({"sprites": {"hero": {"frames": []}}}, {"frames": []}, True),  # consistent pair
+        (
+            {"sprites": {"hero": {"frames": [{"atlas_id": "reg1", "duration_ms": 100}]}}},
+            {"img.png": {"reg1": [0, 0, 32, 32]}},
+            True,
+        ),  # consistent pair
+        # sprite without frames is not playable
+        ({"sprites": {"hero": {"frames": []}}}, {"img.png": {}}, False),
+        # sprite without a frames key is not playable
+        ({"sprites": {"hero": {}}}, {"img.png": {}}, False),
         # yaml refers to an atlas_id that doesn't exist in the atlas
-        ({"sprites": {"hero": {"frames": [{"atlas_id": "missing_atlas"}]}}}, {"frames": []}, False),
+        (
+            {"sprites": {"hero": {"frames": [{"atlas_id": "missing_atlas", "duration_ms": 100}]}}},
+            {"img.png": {}},
+            False,
+        ),
         # broken yaml
         ("invalid: yaml: : :", {}, False),
         # broken atlas json
@@ -244,6 +270,12 @@ def temp_assets_dir(tmp_path):
         (
             {"sprites": {"hero": {"frames": [{"duration_ms": 100}]}}},
             {"hero_region": {"hero_id": {}}},
+            False,
+        ),
+        # atlas region is a dict: resolve_frames rejects it, validate must agree
+        (
+            {"sprites": {"hero": {"frames": [{"atlas_id": "reg1", "duration_ms": 100}]}}},
+            {"img.png": {"reg1": {}}},
             False,
         ),
         # frame without duration_ms
@@ -303,6 +335,19 @@ def temp_assets_dir(tmp_path):
             {"img.png": {"reg1": [0, 0, 32, 32]}},
             False,
         ),
+        # hitbox with a negative width
+        (
+            {
+                "sprites": {
+                    "hero": {
+                        "hitbox": [0, 0, -1, 32],
+                        "frames": [{"atlas_id": "reg1", "duration_ms": 100}],
+                    }
+                }
+            },
+            {"img.png": {"reg1": [0, 0, 32, 32]}},
+            False,
+        ),
         # hitbox extending past the region edge
         (
             {
@@ -319,24 +364,47 @@ def temp_assets_dir(tmp_path):
     ],
     ids=[
         "success",
+        "empty_frames",
+        "missing_frames_key",
         "unknown_atlas_id",
         "malformed_yaml",
         "malformed_atlas",
         "sprites_not_dict",
         "frame_missing_atlas_id",
+        "dict_atlas_region",
         "frame_missing_duration_ms",
         "invalid_duration",
         "invalid_atlas_rect",
         "valid_hitbox",
         "hitbox_wrong_arity",
         "hitbox_negative_offset",
+        "hitbox_negative_width",
         "hitbox_outside_region",
     ],
 )
 def test_validate_outcome(temp_assets_dir, yaml_data, atlas_data, expected):
-    """validate() returns True only for fully consistent yaml/atlas pairs."""
+    """validate() succeeds for consistent pairs and raises SpriteConfigError otherwise."""
     yaml_path, atlas_path = _write_pair(temp_assets_dir, yaml_data, atlas_data)
-    assert SpriteConfig.validate(yaml_path, atlas_path) is expected
+    if expected:
+        assert SpriteConfig.validate(yaml_path, atlas_path) is None
+    else:
+        with pytest.raises(SpriteConfigError):
+            SpriteConfig.validate(yaml_path, atlas_path)
+
+
+def test_validate_missing_files_raise(temp_assets_dir):
+    """validate() raises when either config file does not exist."""
+    yaml_path, atlas_path = _write_pair(
+        temp_assets_dir,
+        {"sprites": {}},
+        {"img.png": {}},
+    )
+    missing_yaml = str(temp_assets_dir / "missing.yaml")
+    missing_atlas = str(temp_assets_dir / "missing.atlas")
+    with pytest.raises(SpriteConfigError, match="not found"):
+        SpriteConfig.validate(missing_yaml, atlas_path)
+    with pytest.raises(SpriteConfigError, match="not found"):
+        SpriteConfig.validate(yaml_path, missing_atlas)
 
 
 def test_create_sprite_success(config):
@@ -564,6 +632,8 @@ def _file_text(path):
         [-1, 0, 20, 10],  # negative offset
         [0, 0, 40, 10],  # wider than the region
         [0, 0, 20, 33],  # taller than the region
+        [0, 0, -5, 10],  # negative width
+        [0, 0, 20, -5],  # negative height
         [0, "2", 20, 10],  # non-numeric value
         "unparsed",  # non-list input
     ],
@@ -572,6 +642,8 @@ def _file_text(path):
         "negative_offset",
         "too_wide",
         "too_tall",
+        "negative_width",
+        "negative_height",
         "non_numeric",
         "non_list",
     ],

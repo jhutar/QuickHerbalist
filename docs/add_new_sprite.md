@@ -63,10 +63,10 @@ animation centered and jitter-free.
 
 ## Verify
 
-`SpriteConfig.validate(sprites.yaml, sprites.atlas)` must return `True`
-(mismatches show as a popup in the sprite editor), and every `atlas_id`
-referenced in `sprites.yaml` must exist in `sprites.atlas`. The game resolves
-sprites through `SpriteManager.get(name)`; an unknown name raises
+`SpriteConfig.validate(sprites.yaml, sprites.atlas)` must succeed without raising
+`SpriteConfigError` (mismatches show as a popup in the sprite editor), and every
+`atlas_id` referenced in `sprites.yaml` must exist in `sprites.atlas`. The game
+resolves sprites through `SpriteManager.get(name)`; an unknown name raises
 `ValueError` at load time.
 
 ## Flower sprites: human-readable name

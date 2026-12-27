@@ -5,7 +5,6 @@ validates file consistency, and persists create/delete/save changes.
 Game (SpriteManager) and sprite editor GUI both consume this module.
 """
 
-import json
 import os
 
 import yaml
@@ -17,6 +16,10 @@ from quick_herbalist.core.config_parser import (
     save_sprites_atlas,
     save_sprites_yaml,
 )
+
+
+class SpriteConfigError(ValueError):
+    """Raised when sprites.yaml + sprites.atlas fail validation."""
 
 
 class SpriteConfig:
@@ -36,29 +39,61 @@ class SpriteConfig:
 
     def load(self):
         """Load both config files; missing files load as an empty config."""
+        self.sprites_data = {"sprites": {}}
+        self.atlas_data = {}
         if os.path.exists(self.yaml_path):
-            self.sprites_data = load_sprites_yaml(self.yaml_path)
-        if not self.sprites_data or "sprites" not in self.sprites_data:
-            self.sprites_data = {"sprites": {}}
+            data = load_sprites_yaml(self.yaml_path)
+            if not isinstance(data, dict):
+                raise ValueError(f"Invalid sprite config in {self.yaml_path}: must be a mapping")
+            if "sprites" in data:
+                if not isinstance(data["sprites"], dict):
+                    raise ValueError(
+                        f"Invalid sprite config in {self.yaml_path}: 'sprites' must be a mapping"
+                    )
+                self.sprites_data = data
 
         if os.path.exists(self.atlas_path):
-            self.atlas_data = load_sprites_atlas(self.atlas_path)
-        if not self.atlas_data:
-            self.atlas_data = {}
+            data = load_sprites_atlas(self.atlas_path)
+            if not isinstance(data, dict):
+                raise ValueError(f"Invalid atlas config in {self.atlas_path}: must be a mapping")
+            self.atlas_data = data
 
     def get_sprite_list(self) -> list[str]:
         """Return sorted list of all registered sprite names."""
         return sorted(self.sprites_data.get("sprites", {}).keys())
+
+    @staticmethod
+    def _parse_region(atlas_id: str, region) -> tuple:
+        """Validate an atlas region rect and return it as (x, y, w, h)."""
+        if (
+            not isinstance(region, list)
+            or len(region) != 4
+            or not all(isinstance(v, (int, float)) and v >= 0 for v in region)
+        ):
+            raise ValueError(f"Invalid atlas region for '{atlas_id}': {region!r}")
+        return tuple(region)
+
+    @staticmethod
+    def _parse_hitbox(sprite_name: str, hitbox, region_w: float, region_h: float) -> tuple:
+        """Validate a hitbox rect against its first-frame region; return (x, y, w, h)."""
+        if (
+            not isinstance(hitbox, list)
+            or len(hitbox) != 4
+            or not all(isinstance(v, (int, float)) for v in hitbox)
+        ):
+            raise ValueError(f"Invalid hitbox for sprite '{sprite_name}': {hitbox!r}")
+        x, y, w, h = hitbox
+        if x < 0 or y < 0 or w < 0 or h < 0 or x + w > region_w or y + h > region_h:
+            raise ValueError(f"Hitbox for sprite '{sprite_name}' outside its region: {hitbox!r}")
+        return (x, y, w, h)
 
     def _lookup_region(self, atlas_id: str) -> tuple:
         """Find (image, x, y, w, h) for an atlas id; raise ValueError if missing or invalid."""
         for image, regions in self.atlas_data.items():
             if not isinstance(regions, dict) or atlas_id not in regions:
                 continue
-            region = regions[atlas_id]
-            if not isinstance(region, list) or len(region) != 4:
-                raise ValueError(f"Invalid atlas region for '{atlas_id}': {region!r}")
-            return image, region[0], region[1], region[2], region[3]
+            x, y, w, h = self._parse_region(atlas_id, regions[atlas_id])
+            return image, x, y, w, h
         raise ValueError(f"Atlas ID '{atlas_id}' not found in {self.atlas_path}")
 
     def resolve_frames(self, sprite_name: str) -> list[dict]:
@@ -114,89 +149,29 @@ class SpriteConfig:
         hitbox = self.sprites_data["sprites"][sprite_name].get("hitbox")
         if hitbox is None:
             return (0, 0, frames[0]["w"], frames[0]["h"])
-        region_w, region_h = frames[0]["w"], frames[0]["h"]
-        if (
-            not isinstance(hitbox, list)
-            or len(hitbox) != 4
-            or not all(isinstance(v, (int, float)) for v in hitbox)
-        ):
-            raise ValueError(f"Invalid hitbox for sprite '{sprite_name}': {hitbox!r}")
-        x, y, w, h = hitbox
-        if x < 0 or y < 0 or x + w > region_w or y + h > region_h:
-            raise ValueError(f"Hitbox for sprite '{sprite_name}' outside its region: {hitbox!r}")
-        return (x, y, w, h)
+        return self._parse_hitbox(sprite_name, hitbox, frames[0]["w"], frames[0]["h"])
 
     @staticmethod
-    def validate(yaml_path: str, atlas_path: str) -> bool:
-        """Validate consistency between a sprites YAML and an atlas file.
+    def validate(yaml_path: str, atlas_path: str) -> None:
+        """Validate a sprites YAML + atlas pair by resolving every sprite and hitbox.
 
-        Checks atlas regions are 4-number lists with values >= 0, every frame
-        references an existing atlas_id, and every frame has duration_ms > 0.
-        Returns True if valid, False otherwise; never raises on bad input.
+        Uses the same resolution path as the game. Raises SpriteConfigError on
+        missing/unreadable files, malformed structure, or any sprite, frame,
+        atlas region or hitbox rejected by resolution.
         """
+        if not os.path.exists(yaml_path):
+            raise SpriteConfigError(f"Sprite config '{yaml_path}' not found")
+        if not os.path.exists(atlas_path):
+            raise SpriteConfigError(f"Atlas config '{atlas_path}' not found")
         try:
-            yaml_data = load_sprites_yaml(yaml_path)
-            atlas_data = load_sprites_atlas(atlas_path)
-        except (FileNotFoundError, yaml.YAMLError, json.JSONDecodeError):
-            return False
-
-        all_atlas_ids = set()
-        atlas_rects = {}
-        for _image, regions in atlas_data.items():
-            if not isinstance(regions, dict):
-                continue
-            for region_id, rect in regions.items():
-                if isinstance(rect, list):
-                    if len(rect) != 4 or not all(
-                        isinstance(v, (int, float)) and v >= 0 for v in rect
-                    ):
-                        return False
-                elif isinstance(rect, dict):
-                    # Handle case where rect is a dict (as seen in some tests)
-                    pass
-                else:
-                    return False
-                atlas_rects[region_id] = rect
-                all_atlas_ids.add(region_id)
-
-        sprites = yaml_data.get("sprites", {})
-        if not isinstance(sprites, dict):
-            return False
-
-        for sprite_data in sprites.values():
-            if not isinstance(sprite_data, dict):
-                return False
-            frames = sprite_data.get("frames", [])
-            if not isinstance(frames, list):
-                return False
-            for frame in frames:
-                if not isinstance(frame, dict):
-                    return False
-                atlas_id = frame.get("atlas_id")
-                if atlas_id is None or atlas_id not in all_atlas_ids:
-                    return False
-                duration = frame.get("duration_ms")
-                if not isinstance(duration, (int, float)) or duration <= 0:
-                    return False
-
-            hitbox = sprite_data.get("hitbox")
-            if hitbox is None:
-                continue
-            if (
-                not isinstance(hitbox, list)
-                or len(hitbox) != 4
-                or not all(isinstance(v, (int, float)) for v in hitbox)
-            ):
-                return False
-            if frames:
-                first_rect = atlas_rects.get(frames[0].get("atlas_id"))
-                if isinstance(first_rect, list):
-                    x, y, w, h = hitbox
-                    region_w, region_h = first_rect[2], first_rect[3]
-                    if x < 0 or y < 0 or x + w > region_w or y + h > region_h:
-                        return False
-
-        return True
+            config = SpriteConfig(yaml_path, atlas_path)
+            for sprite_name in config.get_sprite_list():
+                config.resolve_frames(sprite_name)
+                config.resolve_hitbox(sprite_name)
+        except SpriteConfigError:
+            raise
+        except (OSError, yaml.YAMLError, ValueError, TypeError, AttributeError) as exc:
+            raise SpriteConfigError(str(exc)) from exc
 
     def create_sprite(self, sprite_name: str) -> bool:
         """Create a new empty sprite entry.
@@ -236,18 +211,7 @@ class SpriteConfig:
         if hitbox is not None:
             if not frames:
                 raise ValueError(f"Cannot save a hitbox for sprite '{sprite_name}' with no frames")
-            region_w, region_h = frames[0]["w"], frames[0]["h"]
-            if (
-                not isinstance(hitbox, list)
-                or len(hitbox) != 4
-                or not all(isinstance(v, (int, float)) for v in hitbox)
-            ):
-                raise ValueError(f"Invalid hitbox for sprite '{sprite_name}': {hitbox!r}")
-            x, y, w, h = hitbox
-            if x < 0 or y < 0 or x + w > region_w or y + h > region_h:
-                raise ValueError(
-                    f"Hitbox for sprite '{sprite_name}' outside its region: {hitbox!r}"
-                )
+            hitbox = list(self._parse_hitbox(sprite_name, hitbox, frames[0]["w"], frames[0]["h"]))
 
         old_entry = self.sprites_data["sprites"].get(sprite_name, {})
         old_atlas_ids = {
