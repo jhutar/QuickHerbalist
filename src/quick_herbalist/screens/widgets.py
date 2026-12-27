@@ -136,7 +136,7 @@ class OptionMenu(Widget):
         button.bind(on_release=lambda _btn, touch=None, opt=option: self._select_option(opt))
         return button
 
-    def _on_catcher_touch(self, touch):
+    def _on_catcher_touch(self, instance, touch):
         """Close the dropdown and consume the outside touch."""
         self._close_dropdown()
         return True

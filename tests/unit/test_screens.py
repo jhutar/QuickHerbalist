@@ -245,6 +245,22 @@ def test_option_menu_header_open_and_option_select_commits_value():
     menu.dispatch.assert_called_once_with("on_select")
 
 
+def test_option_menu_catcher_touch_closes_dropdown():
+    """Kivy binds on_touch_down as (instance, touch); catcher must accept both."""
+    from quick_herbalist.screens.widgets import OptionMenu
+
+    menu = OptionMenu(options=["EN", "CS", "SYS"])
+    touch = MagicMock()
+    touch.pos = (10, 20)
+    menu._on_header_release(menu._header, touch)
+    assert len(menu._dropdown) == 2
+
+    handled = menu._on_catcher_touch(MagicMock(), touch)
+
+    assert handled is True
+    assert menu._dropdown == []
+
+
 def test_option_menu_value_sets_header_text():
     """The value property keeps the header label in sync."""
     from quick_herbalist.screens.widgets import OptionMenu
