@@ -614,9 +614,7 @@ class Run:
 
     def _advance_rules(self, dt: float) -> bool:
         """Advance speed and distance; return True once the win distance is reached."""
-        self.game_speed = min(
-            self.game_speed + SPEED_GROWTH_PER_SECOND * dt, self.max_speed
-        )
+        self.game_speed = min(self.game_speed + SPEED_GROWTH_PER_SECOND * dt, self.max_speed)
         self.distance += self.game_speed * DISTANCE_PER_SPEED_SECOND * dt
         return self.distance >= self.win_distance
 

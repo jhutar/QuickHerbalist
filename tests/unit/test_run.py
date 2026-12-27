@@ -46,9 +46,7 @@ def _geometry(*names, **overrides):
 def _level(entities=None, **overrides):
     """Build a LevelDefinition for run tests with generous defaults."""
     entities = (
-        entities
-        if entities is not None
-        else (EntityDefinition("flower", "lvl_flower", 1.0),)
+        entities if entities is not None else (EntityDefinition("flower", "lvl_flower", 1.0),)
     )
     values = {
         "name": "level1",
@@ -256,13 +254,15 @@ def test_margin_only_overlap_does_not_collide():
     run = _run(geometry=_geometry("hero_sprite", hero_sprite=hero_geometry))
     stone = _entity(Stone, "lvl_stone", run.hero.x + run.hero.size[0] - 17, run.hero.y)
     hero_rect = run.hero.hitbox_rect
-    assert rects_overlap(
-        (hero_rect[0], hero_rect[1], hero_rect[2], hero_rect[3]), stone.hitbox_rect
-    ) is False
+    assert (
+        rects_overlap((hero_rect[0], hero_rect[1], hero_rect[2], hero_rect[3]), stone.hitbox_rect)
+        is False
+    )
     stone.x -= 2
-    assert rects_overlap(
-        (hero_rect[0], hero_rect[1], hero_rect[2], hero_rect[3]), stone.hitbox_rect
-    ) is True
+    assert (
+        rects_overlap((hero_rect[0], hero_rect[1], hero_rect[2], hero_rect[3]), stone.hitbox_rect)
+        is True
+    )
 
 
 def test_entity_margin_only_overlap_does_not_collide():
