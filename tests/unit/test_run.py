@@ -835,3 +835,14 @@ def test_input_ignored_while_hint_active():
     run.start_touch(100)
     assert run.moving_up is False
     assert run.touch_active is False
+
+
+def test_key_release_clears_movement_while_hint_active():
+    """Releasing a held key during a hint must clear movement before resuming."""
+    run = _run()
+    run.set_move("down", True)
+    run.active_hint = HintDue("stone", "lvl_stone")
+    run.set_move("down", False)
+    assert run.moving_down is False
+    run.dismiss_hint()
+    assert run.moving_down is False

@@ -542,10 +542,10 @@ class Run:
         self.dead = True
 
     def set_move(self, direction: str, active: bool) -> None:
-        """Set or clear keyboard movement for 'up' or 'down'; ignored while paused."""
+        """Set or clear keyboard movement for 'up' or 'down'; pressing is ignored while paused."""
         if direction not in ("up", "down"):
             raise ValueError(f"direction must be 'up' or 'down', got {direction!r}")
-        if self.hint_active or self.finished:
+        if active and (self.hint_active or self.finished):
             return
         if direction == "up":
             self.moving_up = active

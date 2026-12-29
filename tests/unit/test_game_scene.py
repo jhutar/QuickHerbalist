@@ -422,6 +422,21 @@ def test_keyboard_closes_hint_box(close_key):
     assert view._hint_box is None
 
 
+def test_key_release_during_hint_stops_hero_after_dismiss():
+    """Releasing a held key while a hint is open must not leave the hero moving."""
+    run = _make_run(_level(background="lvl_bg"), hints_enabled=True)
+    _add_entity(run, Stone, "lvl_stone", SCREEN_W - HINT_TRIGGER_DEPTH, 10)
+    view = _make_game_view(run)
+    view.on_keyboard_down("down")
+    view.update(0.0)
+    assert view.hint_active is True
+
+    view.on_keyboard_up("down")
+    view.on_keyboard_down("escape")
+    assert view.hint_active is False
+    assert run.moving_down is False
+
+
 def test_same_frame_hint_batch_opens_next_box_after_dismiss():
     """Two due hints show one box each, in sequence, then resume."""
     run = _make_run(_level(background="lvl_bg"), hints_enabled=True)
