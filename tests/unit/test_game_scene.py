@@ -83,7 +83,6 @@ from quick_herbalist.core.level_config import LevelDefinition  # noqa: E402
 from quick_herbalist.game import (  # noqa: E402
     SCREEN_W,
     Background,
-    EntitySprite,
     GameView,
     Player,
 )
@@ -246,7 +245,7 @@ def test_game_view_uses_level_sprite_names():
 
 
 def test_game_view_syncs_entity_widgets_by_stable_id():
-    """Entities appear as EntitySprite widgets and follow run positions."""
+    """Entities appear as direct Sprite widgets and follow run positions and sizes."""
     manager = _make_unique_sprite_manager()
     run = _make_run()
     flower = _add_entity(run, Flower, "lvl_flower", 400, 10)
@@ -254,8 +253,9 @@ def test_game_view_syncs_entity_widgets_by_stable_id():
 
     view.update(0.0)
     widget = view._entity_widgets[flower.id]
-    assert isinstance(widget, EntitySprite)
+    assert widget in view.children
     assert widget.pos == flower.pos
+    assert widget.size == flower.size
 
     view.update(1.0 / 60)
     assert view._entity_widgets[flower.id].pos == flower.pos
@@ -270,7 +270,7 @@ def test_hill_spawns_behind_hero_other_entities_in_front():
     run = _make_run()
     hill = _add_entity(run, Hill, "lvl_hill", 100, 200, entity_id=1)
     flower = _add_entity(run, Flower, "lvl_flower", 120, 100, entity_id=2)
-    view = _make_game_view(run)
+    view = _make_game_view(run, _make_unique_sprite_manager())
 
     view.update(0.0)
 
@@ -278,20 +278,6 @@ def test_hill_spawns_behind_hero_other_entities_in_front():
     flower_widget = view._entity_widgets[flower.id]
     assert view.children.index(hill_widget) == view.children.index(view.hero) + 1
     assert view.children.index(flower_widget) < view.children.index(view.hero)
-
-
-def test_entity_widget_renders_sprite_and_stops_it():
-    """EntitySprite wraps the requested Sprite and stops it on demand."""
-    manager = _make_unique_sprite_manager()
-    widget = EntitySprite(manager, "lvl_flower", (10, 20), (64, 64))
-    assert widget.sprite_name == "lvl_flower"
-    assert widget.sprite.pos == (10, 20)
-    assert widget.sprite.size == (64, 64)
-    widget.pos = (30, 40)
-    widget.update_sprite_pos()
-    assert widget.sprite.pos == (30, 40)
-    widget.stop()
-    widget.sprite.stop.assert_called_once_with()
 
 
 def test_entity_registry_types_and_hints_consistent():
@@ -399,8 +385,8 @@ def test_same_frame_hint_batch_opens_next_box_after_dismiss():
     assert view.hint_active is False
 
 
-def test_closing_hint_box_stops_image_sprite():
-    """Dismissing a hint box stops its image sprite instead of orphaning it."""
+def test_closing_hint_box_detaches_it_from_view():
+    """Dismissing a hint box removes it from the view so its Sprite stops."""
     manager = _make_unique_sprite_manager()
     run = _make_run(_level(background="lvl_bg"), hints_enabled=True)
     _add_entity(run, Stone, "lvl_stone", SCREEN_W - HINT_TRIGGER_DEPTH, 10)
@@ -408,7 +394,8 @@ def test_closing_hint_box_stops_image_sprite():
     view.update(0.0)
     box = view._hint_box
     view.on_keyboard_down("escape")
-    box.image.stop.assert_called_once_with()
+    assert box not in view.children
+    assert view._hint_box is None
 
 
 def test_stop_game_closes_open_hint():
@@ -580,8 +567,8 @@ def test_collect_hit_plays_collecting_animation_once():
     manager.get.assert_any_call("collecting_sprite")
 
 
-def test_culled_entity_sprite_is_stopped():
-    """An off-screen entity's sprite clock is stopped when its widget is removed."""
+def test_culled_entity_sprite_is_removed_from_view():
+    """An off-screen entity's Sprite widget is detached from the view."""
     manager = _make_unique_sprite_manager()
     run = _make_run()
     flower = _add_entity(run, Flower, "lvl_flower", 0, 10)
@@ -593,24 +580,7 @@ def test_culled_entity_sprite_is_stopped():
     view.update(0.0)
 
     assert flower.id not in view._entity_widgets
-    widget.sprite.stop.assert_called_once_with()
-
-
-def test_shutdown_stops_hero_and_live_entity_sprites():
-    """shutdown stops the hero sprite and every still-live entity sprite."""
-    manager = _make_unique_sprite_manager()
-    run = _make_run()
-    _add_entity(run, Flower, "lvl_flower", 10, 10)
-    view = _make_game_view(run, manager)
-    view.update(0.0)
-    hero_sprite = view.hero.sprite
-    entity_sprite = next(iter(view._entity_widgets.values())).sprite
-
-    view.shutdown()
-
-    hero_sprite.stop.assert_called_once_with()
-    entity_sprite.stop.assert_called_once_with()
-    assert view._entity_widgets == {}
+    assert widget not in view.children
 
 
 def test_stop_game_cancels_pending_collect_return():
@@ -689,7 +659,6 @@ def test_player_play_collect_swaps_sprite_and_keeps_geometry():
     callback, delay = kivy_clock_module.Clock.schedule_once.call_args.args
     assert delay == 0.6
     assert callback == player._return_to_run
-    hero.stop.assert_called_once_with()
 
 
 def test_play_collect_return_swaps_back_to_run_sprite():
@@ -706,7 +675,6 @@ def test_play_collect_return_swaps_back_to_run_sprite():
     assert hero in player.children
     assert collect not in player.children
     assert player._collect_return_event is None
-    collect.stop.assert_called_once_with()
     kivy_clock_module.Clock.schedule_once.assert_not_called()
 
 
@@ -723,20 +691,19 @@ def test_play_collect_repick_cancels_previous_return():
     assert player.sprite is collect
     kivy_clock_module.Clock.unschedule.assert_called_once_with(first)
     kivy_clock_module.Clock.schedule_once.assert_called_once()
-    collect.stop.assert_called_once_with()
 
 
-def test_play_cheer_stops_swapped_hero_sprite():
-    """The hero->cheer swap stops the outgoing hero sprite's clock tick."""
+def test_play_cheer_detaches_outgoing_hero_sprite():
+    """The hero->cheer swap removes the outgoing hero sprite from the player tree."""
     manager, hero, _cheer = _make_cheer_manager()
     player = Player(manager)
     player.play_cheer()
-    hero.stop.assert_called_once_with()
+    assert hero not in player.children
 
 
-def test_background_stops_grass_sprite_after_texture_fetch():
-    """Background keeps only the tile texture; the tile sprite must stop ticking."""
+def test_background_uses_tile_texture_without_attaching_sprite():
+    """Background keeps only the tile texture; the tile sprite stays unattached."""
     manager = _make_sprite_manager()
-    Background(manager, "lvl_bg")
+    background = Background(manager, "lvl_bg")
     manager.get.assert_called_once_with("lvl_bg")
-    manager.get.return_value.stop.assert_called_once_with()
+    assert manager.get.return_value not in background.children

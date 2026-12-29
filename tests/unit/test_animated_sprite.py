@@ -1,4 +1,4 @@
-"""Tests for AnimatedSprite's clock contract: live sprites tick, stop() kills the tick."""
+"""Tests for AnimatedSprite's lifetime contract: attached Sprites tick, detached ones stop."""
 
 import sys
 import types
@@ -29,15 +29,86 @@ class FakeCanvas:
 
 
 class RealWidget:
-    """Minimal Kivy Widget stand-in: canvas, size, pos, bind."""
+    """Minimal Kivy Widget stand-in with parent change events and root-window lookup."""
 
     def __init__(self, **kwargs):
         self.canvas = FakeCanvas()
         self.size = (100, 100)
         self.pos = (0, 0)
+        self.children = []
+        self._parent = None
+        self._parent_callbacks = []
 
-    def bind(self, *args, **kwargs):
-        pass
+    @property
+    def parent(self):
+        """Return the current parent widget or window."""
+        return self._parent
+
+    @parent.setter
+    def parent(self, value):
+        """Update parent and dispatch Kivy-style on_parent and bound parent callbacks."""
+        self._parent = value
+        handler = getattr(self, "on_parent", None)
+        if handler is not None:
+            handler(self, value)
+        for callback in list(self._parent_callbacks):
+            callback(self, value)
+
+    def bind(self, **kwargs):
+        """Record parent callbacks; other widget property bindings are ignored."""
+        callback = kwargs.get("parent")
+        if callback is not None:
+            self._parent_callbacks.append(callback)
+
+    def unbind(self, **kwargs):
+        """Drop parent callbacks previously registered with bind()."""
+        callback = kwargs.get("parent")
+        if callback in self._parent_callbacks:
+            self._parent_callbacks.remove(callback)
+
+    def add_widget(self, widget):
+        """Add a child and set its parent like Kivy Widget.add_widget."""
+        self.children.append(widget)
+        widget.parent = self
+
+    def remove_widget(self, widget):
+        """Detach a child and clear its parent like Kivy Widget.remove_widget."""
+        if widget in self.children:
+            self.children.remove(widget)
+            widget.parent = None
+
+    def clear_widgets(self):
+        """Detach every child, firing parent changes for each subtree."""
+        for child in list(self.children):
+            self.remove_widget(child)
+
+    def get_root_window(self):
+        """Return the root window when the ancestor chain reaches one."""
+        if self._parent is not None:
+            return self._parent.get_root_window()
+        return None
+
+
+class FakeWindow:
+    """Stand-in for Kivy Window: the root that makes attached Sprites live."""
+
+    def __init__(self):
+        self.children = []
+
+    def get_root_window(self):
+        """Return self: a window is the root of the widget tree."""
+        return self
+
+    def add_widget(self, widget):
+        """Attach a top-level widget to the window."""
+        self.children.append(widget)
+        widget.parent = self
+
+    def remove_widget(self, widget):
+        """Detach a top-level widget from the window."""
+        if widget in self.children:
+            self.children.remove(widget)
+            widget.parent = None
 
 
 class FakeClock:
@@ -45,10 +116,12 @@ class FakeClock:
 
     def __init__(self):
         self.scheduled = {}  # callback -> timeout
+        self.schedule_calls = []
         self.unscheduled = []
 
     def schedule_interval(self, callback, timeout):
         """Record an interval callback and return it as the cancel event."""
+        self.schedule_calls.append(callback)
         self.scheduled[callback] = timeout
         return callback
 
@@ -107,38 +180,100 @@ def _make_sprite():
     return AnimatedSprite("test_sprite", list(FRAMES))
 
 
-def test_live_sprite_advances_controller_on_clock_tick(clock):
-    """A live sprite's scheduled callback ticks its controller and reloads frames."""
+def test_new_sprite_schedules_no_clock_until_attached_to_window(clock):
+    """Construction alone does not start a Clock tick; attaching starts it."""
     sprite = _make_sprite()
+    assert clock.scheduled == {}
+
+    window = FakeWindow()
+    window.add_widget(sprite)
 
     assert clock.scheduled[sprite.update] == 0.01
+
+
+def test_attached_sprite_advances_controller_on_clock_tick(clock):
+    """An attached sprite's Clock callback ticks its controller and reloads frames."""
+    window = FakeWindow()
+    sprite = _make_sprite()
+    window.add_widget(sprite)
+
     assert sprite.current_frame_index == 0
-
     clock.tick_all(0.02)  # 20 ms > 10 ms frame duration
-
     assert sprite.current_frame_index == 1
 
 
-def test_stop_unschedules_stored_event_exactly_once(clock):
-    """stop() unschedules the stored clock event; a second stop() is a no-op."""
+def test_nested_sprite_schedules_when_ancestor_reaches_window(clock):
+    """A Sprite inside a wrapper starts only once the wrapper chain reaches a window."""
+    window = FakeWindow()
+    wrapper = RealWidget()
     sprite = _make_sprite()
-    event = sprite._event
-    assert event is not None
 
-    sprite.stop()
-    sprite.stop()
+    wrapper.add_widget(sprite)
+    assert clock.scheduled == {}
+
+    window.add_widget(wrapper)
+    assert clock.scheduled[sprite.update] == 0.01
+
+
+def test_detaching_sprite_unschedules_clock_and_freezes_animation(clock):
+    """Detaching a Sprite unschedules its Clock event; further ticks do not move it."""
+    window = FakeWindow()
+    sprite = _make_sprite()
+    window.add_widget(sprite)
+    event = sprite._event
+
+    window.remove_widget(sprite)
+    clock.tick_all(0.5)
 
     assert clock.unscheduled == [event]
     assert event not in clock.scheduled
     assert sprite._event is None
+    assert sprite.current_frame_index == 0
+    assert sprite.current_time == 0.0
 
 
-def test_stopped_sprite_no_longer_advances_controller(clock):
-    """After stop() the clock no longer fires the callback, so the controller freezes."""
+def test_detaching_nested_ancestor_stops_attached_sprite(clock):
+    """Detaching a wrapper stops its child Sprite even though its direct parent stays."""
+    window = FakeWindow()
+    wrapper = RealWidget()
     sprite = _make_sprite()
-    sprite.stop()
+    window.add_widget(wrapper)
+    wrapper.add_widget(sprite)
 
-    clock.tick_all(0.5)
+    window.remove_widget(wrapper)
 
-    assert sprite.controller.current_frame_index == 0
-    assert sprite.controller.current_time == 0.0
+    assert sprite._event is None
+    assert clock.scheduled == {}
+
+
+def test_clearing_wrapper_container_stops_nested_sprite(clock):
+    """Clearing a render container stops Sprites nested inside dropped chip rows."""
+    window = FakeWindow()
+    container = RealWidget()
+    row = RealWidget()
+    sprite = _make_sprite()
+    window.add_widget(container)
+    container.add_widget(row)
+    row.add_widget(sprite)
+
+    container.clear_widgets()
+
+    assert sprite._event is None
+    assert clock.scheduled == {}
+
+
+def test_reattaching_ancestor_reschedules_clock_without_duplicates(clock):
+    """Moving a detached subtree back into the window resumes its Sprite once."""
+    window = FakeWindow()
+    wrapper = RealWidget()
+    sprite = _make_sprite()
+    window.add_widget(wrapper)
+    wrapper.add_widget(sprite)
+
+    window.remove_widget(wrapper)
+    window.add_widget(wrapper)
+
+    assert clock.scheduled[sprite.update] == 0.01
+    assert clock.schedule_calls.count(sprite.update) == 2
+    clock.tick_all(0.02)
+    assert sprite.current_frame_index == 1

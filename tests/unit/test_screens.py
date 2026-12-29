@@ -382,18 +382,15 @@ def test_game_won_renders_row_per_flower_type():
     ]
 
 
-def test_game_won_rerender_stops_previous_harvest_sprites():
-    """Re-rendering the harvest rows stops the sprites of the previous render."""
-    app = _make_app(next_level=2)
-    first_sprite = MagicMock()
-    app.sprite_manager.get.side_effect = [first_sprite, MagicMock()]
-
+def test_game_won_rerender_clears_previous_harvest_rows():
+    """Re-rendering the harvest clears the previous rows, detaching old Sprites."""
+    _make_app(next_level=2)
     screen = GameWonScreen()
     screen.harvest = {"dandelion_sprite": 1}
     screen.on_pre_enter()
     screen.on_pre_enter()
 
-    first_sprite.stop.assert_called_once_with()
+    assert screen.ids.harvest_box.clear_widgets.call_count == 2
 
 
 @pytest.mark.parametrize("screen_cls", [GameWonScreen, GameOverScreen])
@@ -737,18 +734,19 @@ def test_game_screen_esc_goes_to_quit_without_hint():
     assert screen.manager.current == "quit"
 
 
-def test_game_screen_leave_shuts_down_game_view():
-    """Leaving the game screen stops every sprite the run still holds."""
+def test_game_screen_leave_stops_and_detaches_game_view():
+    """Leaving the game screen stops the run and removes the view from the tree."""
     from quick_herbalist.screens.game_flow import GameScreen
 
     screen = GameScreen()
     view = MagicMock()
     screen.game_view = view
+    screen.widgets.append(view)
 
     screen.on_leave()
 
     view.stop_game.assert_called_once_with()
-    view.shutdown.assert_called_once_with()
+    assert view not in screen.widgets
 
 
 def _screen_level(background="lvl_bg"):

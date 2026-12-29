@@ -1,7 +1,7 @@
 # Domain Glossary
 
 ## Sprite
-A visual entity used in the game, requested by name. A Sprite can be static (single frame) or animated (multiple frames). When requested from the SpriteManager, it is returned as a fully instantiated Kivy Image Widget that autonomously handles its own animation loop (if applicable).
+A visual entity used in the game, requested by name. A Sprite can be static (single frame) or animated (multiple frames). When requested from the SpriteManager, it is returned as a fully instantiated Kivy Image Widget that runs its animation loop while attached to the widget tree and stops when detached.
 
 ## SpriteManager
 The runtime abstraction used by the game. It loads the configuration (YAML + Atlas) and provides a simple interface to request Sprites by name, returning ready-to-use Kivy Widgets.

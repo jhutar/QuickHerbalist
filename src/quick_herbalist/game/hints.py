@@ -123,10 +123,6 @@ class HintBox(Widget):
             )
         )
 
-    def stop(self):
-        """Stop the hint image sprite's clock tick before the box is dropped."""
-        self.image.stop()
-
     def on_touch_down(self, touch):
         """Close on touch of the cross; swallow all other touches."""
         if self._touch_in(touch.pos, self.close_rect):

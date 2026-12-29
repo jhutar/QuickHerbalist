@@ -50,10 +50,12 @@ class AnimationStateController:
 
 
 class AnimatedSprite(Widget):
-    """Widget that renders an animated sprite from resolved Frame values."""
+    """Widget that renders an animated Sprite while attached to the widget tree."""
 
     def __init__(self, sprite_name, frames_data, **kwargs):
         """Create widget with sprite name and resolved Frame values."""
+        self._event = None
+        self._tracked_ancestors = []
         super().__init__(**kwargs)
         self.sprite_name = sprite_name
         self.frames_data = frames_data or []
@@ -70,19 +72,39 @@ class AnimatedSprite(Widget):
         self.bind(pos=self.update_rect)
         self.bind(size=self.update_rect_size)
         self._load_frame(0)
-        self._event = Clock.schedule_interval(self.update, 0.01)
+        self._track_ancestors()
+        self._sync_animation_state()
 
-    def stop(self):
-        """Cancel the animation clock tick; safe to call more than once.
+    def on_parent(self, instance, value):
+        """Track the new ancestor chain and start or stop the Clock tick."""
+        self._track_ancestors()
+        self._sync_animation_state()
 
-        The Clock holds a strong reference to the update callback, so a
-        sprite dropped without stop() keeps ticking (and re-decoding frame
-        textures) forever.
-        """
-        if self._event is None:
-            return
-        Clock.unschedule(self._event)
-        self._event = None
+    def _on_ancestor_parent_changed(self, instance, value):
+        """Refresh attachment whenever an ancestor changes its parent."""
+        self._track_ancestors()
+        self._sync_animation_state()
+
+    def _track_ancestors(self):
+        """Bind parent changes on every Widget ancestor to observe tree attachment."""
+        for ancestor in self._tracked_ancestors:
+            ancestor.unbind(parent=self._on_ancestor_parent_changed)
+        tracked = []
+        ancestor = self.parent
+        while isinstance(ancestor, Widget):
+            ancestor.bind(parent=self._on_ancestor_parent_changed)
+            tracked.append(ancestor)
+            ancestor = ancestor.parent
+        self._tracked_ancestors = tracked
+
+    def _sync_animation_state(self):
+        """Run the Clock tick only while this Sprite is attached to a window."""
+        attached = self.get_root_window() is not None
+        if attached and self._event is None:
+            self._event = Clock.schedule_interval(self.update, 0.01)
+        elif not attached and self._event is not None:
+            Clock.unschedule(self._event)
+            self._event = None
 
     @property
     def current_frame_index(self):

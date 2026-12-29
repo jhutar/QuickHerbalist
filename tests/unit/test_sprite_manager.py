@@ -21,6 +21,7 @@ class RealWidget:
         self.size = (100, 100)
         self.pos = (0, 0)
         self.children = []
+        self.parent = None
 
     def add_widget(self, *args, **kwargs):
         pass
@@ -30,6 +31,12 @@ class RealWidget:
 
     def bind(self, *args, **kwargs):
         pass
+
+    def unbind(self, *args, **kwargs):
+        pass
+
+    def get_root_window(self):
+        return None
 
 
 kivy_widget_module.Widget = RealWidget

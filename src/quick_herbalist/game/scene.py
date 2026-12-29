@@ -7,7 +7,7 @@ from kivy.uix.widget import Widget
 
 from quick_herbalist.game.hints import HintBox, hint_text
 from quick_herbalist.game.hud import GameHud
-from quick_herbalist.game.widgets import Background, EntitySprite, Player
+from quick_herbalist.game.widgets import Background, Player
 from quick_herbalist.localization import _
 
 # Keys that dismiss an open hint box (Kivy key names, see kivy.core.window
@@ -67,13 +67,6 @@ class GameView(Widget):
         self.run.close_hints()
         Clock.unschedule(self.update)
 
-    def shutdown(self):
-        """Stop the sprite clock ticks of everything this view still holds."""
-        self.hero.sprite.stop()
-        for widget in self._entity_widgets.values():
-            widget.stop()
-        self._entity_widgets = {}
-
     def play_cheer(self):
         """Swap the hero visual to the victory cheer animation."""
         self.hero.play_cheer()
@@ -107,7 +100,7 @@ class GameView(Widget):
             self._on_events(events)
 
     def _sync_widgets(self):
-        """Create, move, and remove EntitySprite widgets to mirror run entities."""
+        """Create, move, and remove Sprite widgets to mirror run entities."""
         live_ids = set()
         for entity in self.run.entities:
             live_ids.add(entity.id)
@@ -119,13 +112,14 @@ class GameView(Widget):
             widget.size = entity.size
         for entity_id, widget in list(self._entity_widgets.items()):
             if entity_id not in live_ids:
-                widget.stop()
                 self.remove_widget(widget)
                 del self._entity_widgets[entity_id]
 
     def _create_entity_widget(self, entity):
-        """Create and add one EntitySprite, behind the hero when flagged."""
-        widget = EntitySprite(self.sprite_manager, entity.sprite_name, entity.pos, entity.size)
+        """Create and add one Sprite widget, behind the hero when flagged."""
+        widget = self.sprite_manager.get(entity.sprite_name)
+        widget.pos = entity.pos
+        widget.size = entity.size
         if entity.BEHIND_HERO:
             index = self.children.index(self.hero) + 1
             self.add_widget(widget, index=index)
@@ -152,10 +146,9 @@ class GameView(Widget):
         self._hint_box = box
 
     def _remove_hint_box(self):
-        """Stop and remove the open hint box widget when present."""
+        """Remove the open hint box widget when present."""
         if self._hint_box is None:
             return
-        self._hint_box.stop()
         self.remove_widget(self._hint_box)
         self._hint_box = None
 
