@@ -56,28 +56,24 @@ _WHITE = (1, 1, 1, 1)
 _BG = (0.1, 0.1, 0.1, 1.0)
 
 
-# First-time gym/fight tutorial hint, kept short to fit the HintBox.
-FIGHT_HINT = (
-    _("Fight"),
-    "\n".join(
-        (
-            _("Defeat the enemy."),
-            _("Move: WASD/arrows, Strike: Space"),
-            _("Block: Shift, Potions: 1-3"),
-            _("Pause: Esc"),
-        )
-    ),
-)
-
-
 def hint_text(entity_type):
     """Return the (title, description) pair for an entity type."""
     return ENTITY_HINTS[entity_type]
 
 
 def fight_hint_text():
-    """Return the (title, description) pair for the first-time fight hint."""
-    return FIGHT_HINT
+    """Return the localized (title, description) pair for the first-time fight hint."""
+    return (
+        _("Fight"),
+        "\n".join(
+            (
+                _("Defeat the enemy."),
+                _("Move: WASD/arrows, Strike: Space"),
+                _("Block: Shift, Potions: 1-3"),
+                _("Pause: Esc"),
+            )
+        ),
+    )
 
 
 class HintBox(Widget):

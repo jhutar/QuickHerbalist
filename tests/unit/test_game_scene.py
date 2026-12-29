@@ -90,7 +90,6 @@ from quick_herbalist.game import (  # noqa: E402
 from quick_herbalist.game.hints import (  # noqa: E402
     _BG,
     ENTITY_HINTS,
-    FIGHT_HINT,
     HintBox,
     fight_hint_text,
     hint_text,
@@ -306,14 +305,24 @@ def test_game_view_hud_shows_character_and_level():
 # --- Hint box visuals and input ---
 
 
-def test_fight_hint_text_is_short_and_matches_constant():
-    """The first-time fight hint has a title and short multi-line controls."""
+def test_fight_hint_text_is_short_and_localized_at_call_time():
+    """The first-time fight hint has short lines and follows the active locale."""
+    from quick_herbalist import localization
+
     title, description = fight_hint_text()
-    assert fight_hint_text() == FIGHT_HINT
     assert title
     lines = description.splitlines()
     assert 1 < len(lines) <= 4
     assert all(len(line) <= 35 for line in lines)
+
+    original_catalog = localization._catalog
+    try:
+        localization.initialize_locale("cs")
+        cs_title, cs_description = fight_hint_text()
+    finally:
+        localization._catalog = original_catalog
+    assert cs_title == "Souboj"
+    assert "Poraz nepřítele." in cs_description
 
 
 def test_hint_box_has_solid_background():
