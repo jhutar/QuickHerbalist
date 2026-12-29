@@ -177,6 +177,35 @@ def _place_in_reach(fight):
     fight.enemy.y = 268.0
 
 
+def test_fight_view_show_hint_pauses_until_close_key():
+    """A first-time hint blocks update and gameplay keys until dismissed."""
+    view = _view(show_hint=True)
+    view.start()
+
+    assert view.hint_active is True
+    assert view._hint_box in view.children
+    x_before = view.fight.hero.x
+    assert view.on_keyboard_down("right") is True
+    assert view.on_keyboard_up("right") is True
+    view.update(0.1)
+    assert view.fight.hero.x == x_before
+
+    assert view.on_keyboard_down("escape") is True
+    assert view.hint_active is False
+    assert view._hint_box is None
+
+
+def test_fight_view_stop_removes_open_hint():
+    """Stopping the fight detaches any open hint box."""
+    view = _view(show_hint=True)
+    view.start()
+
+    view.stop()
+
+    assert view.hint_active is False
+    assert view.active is False
+
+
 def test_fight_view_builds_world_layers_and_hud():
     """The view creates background, fighters, foreground, HUD, and touch controls."""
     manager = _SpriteManager()

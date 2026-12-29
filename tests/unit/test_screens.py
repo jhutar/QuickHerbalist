@@ -796,6 +796,7 @@ def _setup_game_screen_app():
     app.profile_manager.get_fight_stats.return_value = {"reach": 60, "power": 10}
     app.profile_manager.hints_enabled.return_value = True
     app.profile_manager.get_seen_entities.return_value = []
+    app.profile_manager.should_show_fight_hint.return_value = False
     app.profile_manager.active_character_name = "herb"
     geometry = SpriteGeometry(region_size=(128, 128), hitbox=(0, 0, 128, 128))
     app.sprite_manager.geometry.side_effect = lambda name: geometry
@@ -1013,6 +1014,36 @@ def test_gym_screen_back_returns_to_game_menu():
     assert screen.manager.current == "game_menu"
 
 
+def test_gym_screen_first_entry_shows_and_marks_fight_hint():
+    """First gym entry shows the localized hint and remembers it in the profile."""
+    app = _make_app()
+    app.profile_manager.should_show_fight_hint.return_value = True
+    screen = GymScreen()
+
+    screen.on_enter()
+
+    assert screen.fight_hint_box is not None
+    assert screen.fight_hint_box in screen.widgets
+    app.profile_manager.mark_fight_hint_seen.assert_called_once_with()
+    screen.start_fight = MagicMock()
+    assert screen._on_keyboard_down(None, (113, "q"), "q", ()) is True
+    assert screen.fight_hint_box is not None
+    assert screen._on_keyboard_down(None, (27, "escape"), "", ()) is True
+    assert screen.fight_hint_box is None
+
+
+def test_gym_screen_skips_hint_when_already_seen():
+    """The gym screen adds no hint when the profile says it was seen."""
+    app = _make_app()
+    app.profile_manager.should_show_fight_hint.return_value = False
+    screen = GymScreen()
+
+    screen.on_enter()
+
+    assert screen.fight_hint_box is None
+    app.profile_manager.mark_fight_hint_seen.assert_not_called()
+
+
 def test_game_screen_fight_event_pauses_run_and_starts_fight(monkeypatch):
     """A fight_started event swaps the paused run view for a fight view."""
     from quick_herbalist.run import FightDue, RunEvents
@@ -1036,6 +1067,28 @@ def test_game_screen_fight_event_pauses_run_and_starts_fight(monkeypatch):
     view_cls.return_value.start.assert_called_once_with()
     assert screen.fight_view in screen.widgets
     app.sprite_manager.geometry.assert_any_call("spider_sprite")
+
+
+def test_game_screen_run_fight_shows_and_marks_hint_when_due(monkeypatch):
+    """A first in-run fight requests the fight hint and remembers it in profile."""
+    from quick_herbalist.run import FightDue, RunEvents
+    from quick_herbalist.screens import game_flow
+
+    app = _setup_game_screen_app()
+    app.profile_manager.should_show_fight_hint.return_value = True
+    screen = game_flow.GameScreen()
+    screen.run = MagicMock()
+    screen.run.loadout = [None, None, None]
+    screen.game_view = MagicMock()
+    screen.widgets.append(screen.game_view)
+    view_cls = MagicMock()
+    monkeypatch.setattr(game_flow, "FightView", view_cls)
+    monkeypatch.setattr(game_flow, "FightAI", MagicMock())
+
+    screen._on_run_events(RunEvents(fight_started=FightDue("spider", "spider_sprite")))
+
+    assert view_cls.call_args.kwargs["show_hint"] is True
+    app.profile_manager.mark_fight_hint_seen.assert_called_once_with()
 
 
 def test_game_screen_fight_win_resumes_run_and_records_stats(monkeypatch):
@@ -1156,6 +1209,23 @@ def test_fight_screen_enter_builds_fight_and_starts_view(monkeypatch):
     assert screen.fight_view is fight_screen.FightView.return_value
     screen.fight_view.start.assert_called_once_with()
     assert screen.fight_view in screen.widgets
+
+
+def test_fight_screen_enter_shows_and_marks_hint_on_first_fight(monkeypatch):
+    """First gym fight requests the fight hint view and remembers it in profile."""
+    from quick_herbalist.screens import fight_screen
+
+    app = _setup_game_screen_app()
+    app.selected_gym_enemy = "spider"
+    app.profile_manager.should_show_fight_hint.return_value = True
+    monkeypatch.setattr(fight_screen, "FightView", MagicMock())
+    monkeypatch.setattr(fight_screen, "FightAI", MagicMock())
+
+    screen = FightScreen()
+    screen.on_enter()
+
+    assert fight_screen.FightView.call_args.kwargs["show_hint"] is True
+    app.profile_manager.mark_fight_hint_seen.assert_called_once_with()
 
 
 def test_fight_screen_win_records_upgrade_and_shows_overlay(monkeypatch):

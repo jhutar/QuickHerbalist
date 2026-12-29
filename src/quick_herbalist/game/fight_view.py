@@ -10,6 +10,7 @@ from quick_herbalist.core.config_parser import get_asset_path
 from quick_herbalist.fight import FightOutcome
 from quick_herbalist.game.fight_hud import FightHud, FightPauseOverlay
 from quick_herbalist.game.fight_touch import FightTouchControls
+from quick_herbalist.game.hints import HINT_CLOSE_KEYS, HintBox, fight_hint_text
 from quick_herbalist.localization import _
 from quick_herbalist.run import SCREEN_H, SCREEN_W
 
@@ -41,6 +42,7 @@ class FightView(Widget):
         on_finished=None,
         on_slot_used=None,
         on_abandon=None,
+        show_hint=False,
         **kwargs,
     ):
         """Create the fight scene widgets and start with input ready."""
@@ -58,6 +60,7 @@ class FightView(Widget):
         self.active = False
         self.paused = False
         self.pause_overlay = None
+        self._hint_box = None
         self._shake_time = 0.0
         self._finished_notified = False
         self._enemy_prefix = self._prefix_for(enemy_sprite)
@@ -67,6 +70,8 @@ class FightView(Widget):
         self.add_widget(self.hud)
         self.touch = FightTouchControls(self.fight, self._use_slot, self.pause)
         self.add_widget(self.touch)
+        if show_hint:
+            self._open_hint_box()
         self._sync_visuals()
         self._sync_animation()
         self._update_hud()
@@ -106,19 +111,25 @@ class FightView(Widget):
         )
         return image
 
+    @property
+    def hint_active(self):
+        """True while the first-time fight hint pauses the fight."""
+        return self._hint_box is not None
+
     def start(self):
         """Start the 60 Hz fight loop."""
         self.active = True
         Clock.schedule_interval(self.update, 1.0 / 60)
 
     def stop(self):
-        """Stop the fight loop."""
+        """Stop the fight loop and remove any open hint box."""
         self.active = False
+        self._remove_hint_box()
         Clock.unschedule(self.update)
 
     def update(self, dt):
         """Advance the fight one step, sync visuals, and notify on finish."""
-        if not self.active or self.paused:
+        if not self.active or self.paused or self._hint_box is not None:
             return
         events = self.fight.step(dt)
         if events.hit_landed:
@@ -231,9 +242,32 @@ class FightView(Widget):
         self._update_hud()
         return result
 
+    def _open_hint_box(self):
+        """Show the centered first-time fight hint over the fight scene."""
+        title, description = fight_hint_text()
+        self._hint_box = HintBox(
+            self.sprite_manager,
+            "hero_sprite",
+            title,
+            description,
+            on_close=self._dismiss_hint,
+        )
+        self.add_widget(self._hint_box)
+
+    def _remove_hint_box(self):
+        """Detach the fight hint box widget when present."""
+        if self._hint_box is None:
+            return
+        self.remove_widget(self._hint_box)
+        self._hint_box = None
+
+    def _dismiss_hint(self):
+        """Close the first-time fight hint and let the fight continue."""
+        self._remove_hint_box()
+
     def pause(self):
         """Show the pause overlay and clear held inputs."""
-        if self.paused or self.fight.finished or not self.active:
+        if self.paused or self._hint_box is not None or self.fight.finished or not self.active:
             return
         self.paused = True
         self._clear_inputs()
@@ -267,7 +301,11 @@ class FightView(Widget):
         return ("up", "down", "left", "right")
 
     def on_keyboard_down(self, key):
-        """Map key down to pause, movement, strike, block, or potion slots."""
+        """Map key down to hint dismiss, pause, movement, strike, block, or slots."""
+        if self._hint_box is not None:
+            if key in HINT_CLOSE_KEYS:
+                self._dismiss_hint()
+            return True
         if self.fight.finished:
             return False
         if self.paused:
@@ -294,6 +332,8 @@ class FightView(Widget):
 
     def on_keyboard_up(self, key):
         """Map key up to stopping movement or block."""
+        if self._hint_box is not None:
+            return True
         for direction, keys in MOVE_KEYS.items():
             if key in keys:
                 self.fight.set_move(direction, False)

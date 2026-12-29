@@ -26,6 +26,9 @@ msgstr "Back to Main Menu"
 msgid "Block"
 msgstr "Block"
 
+msgid "Block: Shift, Potions: 1-3"
+msgstr "Block: Shift, Potions: 1-3"
+
 msgid "Brewed: "
 msgstr "Brewed: "
 
@@ -47,6 +50,9 @@ msgstr "Continue"
 msgid "Create Potions"
 msgstr "Create Potions"
 
+msgid "Defeat the enemy."
+msgstr "Defeat the enemy."
+
 msgid "Distance: "
 msgstr "Distance: "
 
@@ -64,6 +70,9 @@ msgstr "Enemy"
 
 msgid "Enter Character Name"
 msgstr "Enter Character Name"
+
+msgid "Fight"
+msgstr "Fight"
 
 msgid "Fight Lost"
 msgstr "Fight Lost"
@@ -113,6 +122,9 @@ msgstr "Level: "
 msgid "Load Character"
 msgstr "Load Character"
 
+msgid "Move: WASD/arrows, Strike: Space"
+msgstr "Move: WASD/arrows, Strike: Space"
+
 msgid "Name cannot be empty."
 msgstr "Name cannot be empty."
 
@@ -133,6 +145,9 @@ msgstr "None"
 
 msgid "Pause"
 msgstr "Pause"
+
+msgid "Pause: Esc"
+msgstr "Pause: Esc"
 
 msgid "Paused"
 msgstr "Paused"

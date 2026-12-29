@@ -87,7 +87,14 @@ from quick_herbalist.game import (  # noqa: E402
     GameView,
     Player,
 )
-from quick_herbalist.game.hints import _BG, ENTITY_HINTS, HintBox, hint_text  # noqa: E402
+from quick_herbalist.game.hints import (  # noqa: E402
+    _BG,
+    ENTITY_HINTS,
+    FIGHT_HINT,
+    HintBox,
+    fight_hint_text,
+    hint_text,
+)
 from quick_herbalist.game.hud import GameHud  # noqa: E402
 from quick_herbalist.potions import Recipe  # noqa: E402
 from quick_herbalist.run import (  # noqa: E402
@@ -297,6 +304,16 @@ def test_game_view_hud_shows_character_and_level():
 
 
 # --- Hint box visuals and input ---
+
+
+def test_fight_hint_text_is_short_and_matches_constant():
+    """The first-time fight hint has a title and short multi-line controls."""
+    title, description = fight_hint_text()
+    assert fight_hint_text() == FIGHT_HINT
+    assert title
+    lines = description.splitlines()
+    assert 1 < len(lines) <= 4
+    assert all(len(line) <= 35 for line in lines)
 
 
 def test_hint_box_has_solid_background():

@@ -606,6 +606,7 @@ def test_create_character_sets_hint_keys(temp_config_dir):
     char = pm.characters["herb"]
     assert char["show_hints"] is True
     assert char["seen_entities"] == []
+    assert char["seen_fight_hint"] is False
 
 
 def test_create_character_can_disable_hints(temp_config_dir):
@@ -622,6 +623,7 @@ def test_old_save_without_hint_keys_migrates(temp_config_dir):
     pm.create_character("herb")
     del pm.characters["herb"]["seen_entities"]
     del pm.characters["herb"]["show_hints"]
+    del pm.characters["herb"]["seen_fight_hint"]
     pm.save_config()
 
     pm2 = _manager(temp_config_dir)
@@ -629,6 +631,8 @@ def test_old_save_without_hint_keys_migrates(temp_config_dir):
 
     assert pm2.hints_enabled() is True
     assert pm2.get_seen_entities() == []
+    assert pm2.fight_hint_seen() is False
+    assert pm2.should_show_fight_hint() is True
 
 
 def test_mark_entity_seen_round_trip(temp_config_dir):
@@ -649,7 +653,27 @@ def test_hint_accessors_without_active_character(temp_config_dir):
 
     assert pm.hints_enabled() is True
     assert pm.get_seen_entities() == []
+    assert pm.fight_hint_seen() is False
+    assert pm.should_show_fight_hint() is True
     pm.mark_entity_seen("stone")  # no-op, must not raise
+    pm.mark_fight_hint_seen()  # no-op, must not raise
+
+
+def test_fight_hint_seen_round_trip_and_respects_hints_setting(temp_config_dir):
+    pm = _manager(temp_config_dir)
+    pm.create_character("herb")
+    assert pm.should_show_fight_hint() is True
+
+    pm.mark_fight_hint_seen()
+    pm.mark_fight_hint_seen()  # duplicate: no extra save, no error
+
+    pm2 = _manager(temp_config_dir)
+    pm2.select_character("herb")
+    assert pm2.fight_hint_seen() is True
+    assert pm2.should_show_fight_hint() is False
+
+    pm2.create_character("no_hints", show_hints=False)
+    assert pm2.should_show_fight_hint() is False
 
 
 class _RecordingStore:

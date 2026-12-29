@@ -5,14 +5,10 @@ import math
 from kivy.clock import Clock
 from kivy.uix.widget import Widget
 
-from quick_herbalist.game.hints import HintBox, hint_text
+from quick_herbalist.game.hints import HINT_CLOSE_KEYS, HintBox, hint_text
 from quick_herbalist.game.hud import GameHud
 from quick_herbalist.game.widgets import Background, Player
 from quick_herbalist.localization import _
-
-# Keys that dismiss an open hint box (Kivy key names, see kivy.core.window
-# keycodes: Esc is 'escape', Space is 'spacebar').
-HINT_CLOSE_KEYS = ("escape", "enter", "spacebar")
 
 
 class GameView(Widget):

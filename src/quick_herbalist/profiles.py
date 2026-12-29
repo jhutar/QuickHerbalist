@@ -140,6 +140,7 @@ class ProfileManager:
             char.setdefault("cauldron", {})
             char.setdefault("seen_entities", [])
             char.setdefault("show_hints", True)
+            char.setdefault("seen_fight_hint", False)
             char["fight"] = normalize_fight_stats(char.get("fight"))
             loadout = char.get("run_loadout")
             if not isinstance(loadout, list):
@@ -194,6 +195,7 @@ class ProfileManager:
             "cauldron": {},
             "seen_entities": [],
             "show_hints": bool(show_hints),
+            "seen_fight_hint": False,
             "fight": default_fight_stats(),
         }
 
@@ -230,6 +232,26 @@ class ProfileManager:
         seen = char.setdefault("seen_entities", [])
         if entity_type not in seen:
             seen.append(entity_type)
+            self.save_config()
+
+    def should_show_fight_hint(self):
+        """Return whether hints are enabled and the fight hint was not seen yet."""
+        return self.hints_enabled() and not self.fight_hint_seen()
+
+    def fight_hint_seen(self):
+        """Return whether the active character has already seen the fight hint."""
+        char = self.active_character
+        if char is None:
+            return False
+        return bool(char.get("seen_fight_hint", False))
+
+    def mark_fight_hint_seen(self):
+        """Record that the active character was shown the fight hint."""
+        char = self.active_character
+        if char is None:
+            return
+        if not char.get("seen_fight_hint", False):
+            char["seen_fight_hint"] = True
             self.save_config()
 
     def get_fight_stats(self):

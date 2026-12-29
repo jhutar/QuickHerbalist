@@ -31,6 +31,7 @@ class FightScreen(KeyboardScreen):
             loadout=app.profile_manager.get_run_loadout(),
             ai=FightAI(),
         )
+        show_hint = app.profile_manager.should_show_fight_hint()
         self.fight_view = FightView(
             self.fight,
             app.sprite_manager,
@@ -40,8 +41,11 @@ class FightScreen(KeyboardScreen):
             on_finished=self._on_finished,
             on_slot_used=self._on_slot_used,
             on_abandon=self._on_abandon,
+            show_hint=show_hint,
         )
         self.add_widget(self.fight_view)
+        if show_hint:
+            app.profile_manager.mark_fight_hint_seen()
         self.fight_view.start()
 
     def _on_finished(self, outcome):
