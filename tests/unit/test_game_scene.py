@@ -89,7 +89,6 @@ from quick_herbalist.game import (  # noqa: E402
 )
 from quick_herbalist.game.hints import (  # noqa: E402
     _BG,
-    ENTITY_HINTS,
     HintBox,
     fight_hint_text,
     hint_text,
@@ -288,11 +287,28 @@ def test_hill_spawns_behind_hero_other_entities_in_front():
 
 
 def test_entity_registry_types_and_hints_consistent():
-    """Every registered entity type has a matching hint title and description."""
+    """Every registered entity type has a hint title and description."""
     for entity_type in ENTITY_TYPES:
         title, description = hint_text(entity_type)
         assert title and description
-        assert hint_text(entity_type) == ENTITY_HINTS[entity_type]
+
+
+def test_entity_hints_follow_active_locale():
+    """Entity hint text is translated when shown, not frozen at import time."""
+    from quick_herbalist import localization
+
+    english_hints = {entity_type: hint_text(entity_type) for entity_type in ENTITY_TYPES}
+    original_catalog = localization._catalog
+    try:
+        localization.initialize_locale("cs")
+        czech_hints = {entity_type: hint_text(entity_type) for entity_type in ENTITY_TYPES}
+    finally:
+        localization._catalog = original_catalog
+    for entity_type in ENTITY_TYPES:
+        assert czech_hints[entity_type][0] and czech_hints[entity_type][1]
+        assert czech_hints[entity_type] != english_hints[entity_type]
+    assert czech_hints["flower"][0] == "Květiny"
+    assert "Květiny jsou sbíratelné." in czech_hints["flower"][1]
 
 
 def test_game_view_hud_shows_character_and_level():

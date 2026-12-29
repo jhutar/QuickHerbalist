@@ -16,30 +16,38 @@ from quick_herbalist.localization import _
 # keycodes: Esc is 'escape', Space is 'spacebar').
 HINT_CLOSE_KEYS = ("escape", "enter", "spacebar")
 
-# Entity type -> (title, description), translated at import time so the
-# literals stay extractable by scripts/update_pot.py.
-ENTITY_HINTS = {
-    "flower": (
-        _("Flower"),
-        _("Flowers are collectible. Run through them to add them to your harvest."),
-    ),
-    "stone": (
-        _("Stone"),
-        _("Stones are obstacles you need to avoid. If you run into them, your mission is over."),
-    ),
-    "rock": (
-        _("Rock"),
-        _("Rocks are huge obstacles you cannot pass. If you run into them, your mission is over."),
-    ),
-    "spider": (
-        _("Spider"),
-        _("Spiders crawl toward you. Touching one starts a fight."),
-    ),
-    "hill": (
-        _("Hill"),
-        _("Hills are safe, but they slow you down while you run through them."),
-    ),
-}
+
+def _entity_hints():
+    """Return entity hints translated in the active locale."""
+    return {
+        "flower": (
+            _("Flower"),
+            _("Flowers are collectible. Run through them to add them to your harvest."),
+        ),
+        "stone": (
+            _("Stone"),
+            _(
+                "Stones are obstacles you need to avoid. "
+                "If you run into them, your mission is over."
+            ),
+        ),
+        "rock": (
+            _("Rock"),
+            _(
+                "Rocks are huge obstacles you cannot pass. "
+                "If you run into them, your mission is over."
+            ),
+        ),
+        "spider": (
+            _("Spider"),
+            _("Spiders crawl toward you. Touching one starts a fight."),
+        ),
+        "hill": (
+            _("Hill"),
+            _("Hills are safe, but they slow you down while you run through them."),
+        ),
+    }
+
 
 # Fixed box geometry (screen is fixed size, see widgets.SCREEN_W/SCREEN_H).
 BOX_W = 500
@@ -57,8 +65,8 @@ _BG = (0.1, 0.1, 0.1, 1.0)
 
 
 def hint_text(entity_type):
-    """Return the (title, description) pair for an entity type."""
-    return ENTITY_HINTS[entity_type]
+    """Return the localized (title, description) pair for an entity type."""
+    return _entity_hints()[entity_type]
 
 
 def fight_hint_text():
