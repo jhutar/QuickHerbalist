@@ -312,8 +312,8 @@ class MagnetEffect(RunEffect):
     """Pull live magnetic entities toward the hero while within its radius."""
 
     RADIUS = 100.0
-    MIN_SPEED = 1.0
-    MAX_SPEED = 10.0
+    MIN_SPEED = 3.0
+    MAX_SPEED = 30.0
 
     def __init__(self, hero: Hero, entities: list[RunEntity]):
         """Bind the effect to the run hero and live entity list."""

@@ -577,11 +577,11 @@ def test_potion_without_registered_effect_is_consumed_and_listed():
 
 @pytest.mark.parametrize(
     ("tick", "expected_pull"),
-    [(1.0, 1.0), (2.0, 2.0)],
+    [(1.0, 3.0), (2.0, 6.0)],
     ids=["one_tick", "frame_factor_scales"],
 )
 def test_magnet_pull_at_edge_of_radius(tick, expected_pull):
-    """At the 100 px radius edge the pull is ~1 px/tick, scaled by frame factor."""
+    """At the 100 px radius edge the pull is ~3 px/tick, scaled by frame factor."""
     run = _run()
     px, py = run.hero.pos
     center_x, center_y = px + run.hero.size[0] / 2, py + run.hero.size[1] / 2
@@ -603,8 +603,8 @@ def test_magnet_pulls_near_flower_fast_and_vertically():
     below = _entity(Flower, "lvl_flower", center_x - 32, center_y + 60 - 32)
     run.entities = [near, below]
     MagnetEffect(run.hero, run.entities).tick(1.0)
-    assert near.pos[0] == pytest.approx(center_x + 50 - 5.5 - 32)
-    assert below.pos[1] == pytest.approx(center_y + 60 - 4.6 - 32)
+    assert near.pos[0] == pytest.approx(center_x + 50 - 16.5 - 32)
+    assert below.pos[1] == pytest.approx(center_y + 60 - 13.8 - 32)
 
 
 def test_magnet_ignores_non_magnetic_entities_and_far_flowers():
