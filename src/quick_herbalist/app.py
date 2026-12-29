@@ -12,8 +12,6 @@ Config.set("graphics", "resizable", "0")
 from kivy.app import App  # noqa: E402
 from kivy.uix.screenmanager import FadeTransition, ScreenManager  # noqa: E402
 
-from quick_herbalist import debug  # noqa: E402
-from quick_herbalist.cli import parse_args  # noqa: E402
 from quick_herbalist.core.config_parser import get_asset_path  # noqa: E402
 from quick_herbalist.core.level_config import LevelConfigError, load_levels  # noqa: E402
 from quick_herbalist.core.sprite_manager import SpriteManager  # noqa: E402
@@ -101,14 +99,3 @@ class QuickHerbalistApp(App):
             sm.current = "menu"
 
         return sm
-
-
-def main(argv=None):
-    """Entry point: parse options, configure debug mode, and run the app."""
-    args = parse_args(argv)
-    debug.enabled = args.debug
-    QuickHerbalistApp().run()
-
-
-if __name__ == "__main__":
-    main()

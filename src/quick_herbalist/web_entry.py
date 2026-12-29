@@ -1,7 +1,7 @@
 """Web (Emscripten/pyodide) entry point for QuickHerbalist.
 
 Imported only by the web bundle loader (web/main.js); the desktop entry
-point remains quick_herbalist.app.main(). This module owns the browser-only
+point remains quick_herbalist.cli.main(). This module owns the browser-only
 localStorage profile store and passes it to the app composition root, so
 browser logic never reaches desktop code.
 """

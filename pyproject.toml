@@ -24,7 +24,7 @@ dev = [
 [project.scripts]
 inspect-sprites = "quick_herbalist.tools.sprite_inspect:main"
 manage-sprites = "quick_herbalist.tools.sprite_editor:main"
-quick-herbalist = "quick_herbalist.app:main"
+quick-herbalist = "quick_herbalist.cli:main"
 
 [[tool.uv.index]]
 # Nightly wheels of kivy 3.0.0.dev0 (daily snapshot of master).
