@@ -708,3 +708,79 @@ def test_failed_mutations_do_not_save():
     assert store.saves == []
     assert pm.get_potions() == {"potion_magnetism": 1}
     assert pm.get_run_loadout() == [None, None, None]
+
+
+def test_new_character_has_default_fight_stats(temp_config_dir):
+    """New characters carry base reach and power in their fight block."""
+    pm = _manager(temp_config_dir)
+    pm.create_character("herb")
+    assert pm.get_fight_stats() == {"reach": 60, "power": 10}
+    assert pm.characters["herb"]["fight"] == {"reach": 60, "power": 10}
+
+
+def test_get_fight_stats_without_active_returns_defaults(temp_config_dir):
+    """No active character still reports safe base fight stats."""
+    pm = _manager(temp_config_dir)
+    assert pm.get_fight_stats() == {"reach": 60, "power": 10}
+
+
+def test_old_save_without_fight_stats_migrates(temp_config_dir):
+    """Old saves without a fight block gain defaults on load."""
+    pm = _manager(temp_config_dir)
+    pm.create_character("herb")
+    del pm.characters["herb"]["fight"]
+    pm.save_config()
+
+    pm2 = _manager(temp_config_dir)
+    pm2.select_character("herb")
+
+    assert pm2.get_fight_stats() == {"reach": 60, "power": 10}
+    assert pm2.characters["herb"]["fight"] == {"reach": 60, "power": 10}
+
+
+def test_corrupt_fight_stats_values_fall_back_to_defaults(temp_config_dir):
+    """Bad fight stat values are replaced with defaults rather than crashing."""
+    pm = _manager(temp_config_dir)
+    pm.create_character("herb")
+    pm.characters["herb"]["fight"] = {"reach": "bad", "power": True, "extra": 1}
+    pm.save_config()
+
+    pm2 = _manager(temp_config_dir)
+    pm2.select_character("herb")
+
+    assert pm2.get_fight_stats() == {"reach": 60, "power": 10}
+
+
+def test_record_fight_win_increments_both_stats_and_persists(temp_config_dir):
+    """Every win adds reach and power and saves immediately."""
+    pm = _manager(temp_config_dir)
+    pm.create_character("herb")
+
+    stats = pm.record_fight_win()
+
+    assert stats == {"reach": 64, "power": 12}
+    pm2 = _manager(temp_config_dir)
+    pm2.select_character("herb")
+    assert pm2.get_fight_stats() == {"reach": 64, "power": 12}
+
+
+def test_record_fight_win_caps_stats(temp_config_dir):
+    """Repeated wins stop at the reach and power caps."""
+    pm = _manager(temp_config_dir)
+    pm.create_character("herb")
+    pm.characters["herb"]["fight"] = {"reach": 298, "power": 58}
+    pm.save_config()
+
+    pm.record_fight_win()
+    stats = pm.record_fight_win()
+
+    assert stats == {"reach": 300, "power": 60}
+    assert pm.record_fight_win() == {"reach": 300, "power": 60}
+
+
+def test_record_fight_win_requires_active_character(temp_config_dir):
+    """Recording a fight win without an active character fails fast."""
+    pm = _manager(temp_config_dir)
+    with pytest.raises(ProfileError) as exc:
+        pm.record_fight_win()
+    assert exc.value.code == ProfileErrorCode.NO_ACTIVE_CHARACTER

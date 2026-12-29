@@ -597,6 +597,27 @@ def test_stop_game_cancels_pending_collect_return():
     assert view.hero._collect_return_event is None
 
 
+def test_game_view_pause_and_resume_keep_run_state():
+    """Pausing stops the loop without changing the run; resuming restarts it."""
+    run = _make_run()
+    run.distance = 42.0
+    view = _make_game_view(run)
+    view.start_game()
+    kivy_clock_module.Clock.reset_mock()
+
+    view.pause_game()
+
+    assert view.active is False
+    kivy_clock_module.Clock.unschedule.assert_called_once_with(view.update)
+    assert view.run.distance == 42.0
+    kivy_clock_module.Clock.reset_mock()
+
+    view.resume_game()
+
+    assert view.active is True
+    kivy_clock_module.Clock.schedule_interval.assert_called_once_with(view.update, 1.0 / 60)
+
+
 def test_game_view_outcome_stops_loop_and_notifies_handler():
     """A run outcome stops the scene loop and reaches the event handler."""
     received = []

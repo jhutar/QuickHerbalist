@@ -433,8 +433,8 @@ def test_collect_hit_adds_score_and_removes_entity():
 
 @pytest.mark.parametrize(
     ("entity_cls", "expected_size"),
-    [(Stone, (64, 53)), (Rock, (96, 128)), (Spider, (64, 64))],
-    ids=["stone", "rock", "spider"],
+    [(Stone, (64, 53)), (Rock, (96, 128))],
+    ids=["stone", "rock"],
 )
 def test_damage_hit_ends_run(entity_cls, expected_size):
     """A damaging entity ends the run with LOST, despawns, and keeps its size."""
@@ -448,6 +448,33 @@ def test_damage_hit_ends_run(entity_cls, expected_size):
     assert events.outcome is not None
     assert events.outcome.result == Outcome.LOST
     assert run.entities == []
+
+
+def test_spider_collision_starts_fight_and_despawns():
+    """Touching a fightable spider emits a fight event instead of ending the run."""
+    run = _run()
+    spider = _entity(Spider, "spider_sprite", run.hero.x, run.hero.y)
+    run.entities.append(spider)
+    events = run.step(0.0)
+    assert run.dead is False
+    assert events.damaged is False
+    assert events.fight_started is not None
+    assert events.fight_started.entity_type == "spider"
+    assert events.fight_started.sprite_name == "spider_sprite"
+    assert events.outcome is None
+    assert run.entities == []
+
+
+def test_loadout_property_returns_copy_and_clear_slot():
+    """Fight integration can inspect and clear remaining run slots."""
+    run = _run(loadout=["potion_magnetism", None, None])
+    loadout = run.loadout
+    loadout[0] = None
+    assert run.loadout[0] == "potion_magnetism"
+    run.clear_loadout_slot(0)
+    assert run.loadout == [None, None, None]
+    with pytest.raises(ValueError):
+        run.clear_loadout_slot(3)
 
 
 def test_offscreen_entity_is_culled():

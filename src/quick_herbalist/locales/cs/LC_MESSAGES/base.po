@@ -11,6 +11,9 @@ msgstr ""
 "po-revision-date: 2026-11-13\n"
 "project-id-version: 0.1\n"
 
+msgid "Abandon"
+msgstr "Vzdát se"
+
 msgid "Active Character: "
 msgstr "Aktivní postava: "
 
@@ -19,6 +22,9 @@ msgstr "Zpět do herního menu"
 
 msgid "Back to Main Menu"
 msgstr "Zpět do hlavního menu"
+
+msgid "Block"
+msgstr "Krytí"
 
 msgid "Brewed: "
 msgstr "Vymícháno: "
@@ -53,15 +59,23 @@ msgstr "Přetáhni do hrnce pro promíchání"
 msgid "Duration: "
 msgstr "Trvání: "
 
+msgid "Enemy"
+msgstr "Nepřítel"
+
 msgid "Enter Character Name"
 msgstr "Zadej jméno postavy"
+
+msgid "Fight Lost"
+msgstr "Souboj prohrán"
+
+msgid "Fight Won"
+msgstr "Souboj vyhrán"
 
 msgid "Flower"
 msgstr "Květiny"
 
 msgid "Flowers are collectible. Run through them to add them to your harvest."
-msgstr ""
-"Květiny jsou sbíratelné. Projížděj přes ně a přidáš je do svého sběru."
+msgstr "Květiny jsou sbíratelné. Projížděj přes ně a přidáš je do svého sběru."
 
 msgid "GAME OVER!"
 msgstr "KONEC HRY!"
@@ -71,6 +85,15 @@ msgstr "Herní menu"
 
 msgid "Greenhouse"
 msgstr "Skleník"
+
+msgid "Gym"
+msgstr "Tělocvična"
+
+msgid "HP"
+msgstr "Životy"
+
+msgid "Hero"
+msgstr "Hrdina"
 
 msgid "Hill"
 msgstr "Kopeček"
@@ -108,6 +131,12 @@ msgstr "Zatím žádné lektvary"
 msgid "None"
 msgstr "Žádná"
 
+msgid "Pause"
+msgstr "Pauza"
+
+msgid "Paused"
+msgstr "Pauza"
+
 msgid "Placeholder Screen: Future greenhouse system will be here!"
 msgstr "Zástavní obrazovka: Zde bude budoucí systém skleníku!"
 
@@ -116,6 +145,9 @@ msgstr "Hrát znovu"
 
 msgid "Potion Crafting"
 msgstr "Vytváření lektvarů"
+
+msgid "Power: "
+msgstr "Síla: "
 
 msgid "Press 'q' to quit"
 msgstr "Stiskni 'q' pro ukončení"
@@ -132,18 +164,20 @@ msgstr "Rychlá bylinkářka"
 msgid "Quit"
 msgstr "Ukončit"
 
+msgid "Reach: "
+msgstr "Dosah: "
+
 msgid "Restart the game to apply language changes."
 msgstr "Restartuj hru pro aplikování změny jazyka."
+
+msgid "Resume"
+msgstr "Pokračovat"
 
 msgid "Rock"
 msgstr "Skála"
 
-msgid ""
-"Rocks are huge obstacles you cannot pass. If you run into them, your mission"
-" is over."
-msgstr ""
-"Skály jsou obrovské překážky, kterými neprojdeš. Pokud do skály narazíš, "
-"tvoje mise skončila."
+msgid "Rocks are huge obstacles you cannot pass. If you run into them, your mission is over."
+msgstr "Skály jsou obrovské překážky, kterými neprojdeš. Pokud do skály narazíš, tvoje mise skončila."
 
 msgid "Select Character"
 msgstr "Vybrat postavu"
@@ -154,11 +188,14 @@ msgstr "Zobrazovat nápovědy ve hře"
 msgid "Spider"
 msgstr "Pavouk"
 
-msgid ""
-"Spiders crawl toward you and their sting ends the run. Keep your distance."
-msgstr ""
-"Pavouci se plazí po zemi směrem k tobě a jejich štípnutí ukončí výpravu. Drž"
-" od nich odstup."
+msgid "Spiders crawl toward you. Touching one starts a fight."
+msgstr "Pavouci se plazí směrem k tobě. Při srážce s jedním z nich začne souboj."
+
+msgid "Stamina"
+msgstr "Výdrž"
+
+msgid "Start Fight"
+msgstr "Zahájit souboj"
 
 msgid "Start Game"
 msgstr "Spustit hru"
@@ -169,12 +206,11 @@ msgstr "Spustit úroveň "
 msgid "Stone"
 msgstr "Kámen"
 
-msgid ""
-"Stones are obstacles you need to avoid. If you run into them, your mission "
-"is over."
-msgstr ""
-"Kameny jsou překážky, které musíš obejít. Pokud do kamene narazíš, tvoje "
-"mise skončila."
+msgid "Stones are obstacles you need to avoid. If you run into them, your mission is over."
+msgstr "Kameny jsou překážky, které musíš obejít. Pokud do kamene narazíš, tvoje mise skončila."
+
+msgid "Strike"
+msgstr "Úder"
 
 msgid "Tutorial popups shown the first time you encounter each game entity."
 msgstr "Tutoriálová okna zobrazovaná při prvním setkání s každým prvkem hry."

@@ -157,6 +157,7 @@ class RunEntity:
     SPAWN_X_MAX = 100
     MAGNETIC = False
     BEHIND_HERO = False
+    FIGHTABLE = False
 
     def __init__(self, entity_id, sprite_name, x, y, geometry: SpriteGeometry):
         """Create one entity with a stable id and its scaled hitbox."""
@@ -207,7 +208,10 @@ class RunEntity:
         self.x -= frame.game_speed
 
     def on_enter(self, run: "Run", frame: FrameState, events: "RunEvents") -> None:
-        """React once when overlap with the hero starts; default: nothing."""
+        """React once on overlap; fightable entities start a fight and despawn."""
+        if self.FIGHTABLE:
+            events.fight_started = FightDue(self.type, self.sprite_name)
+            self.done = True
 
     def hero_speed_factor(self) -> float:
         """Multiplier on hero movement speed while overlapping; default: 1.0."""
@@ -253,9 +257,10 @@ class Rock(Stone):
 
 
 class Spider(RunEntity):
-    """Crawling hazard: scrolls slower than the world and chases the hero."""
+    """Crawling enemy: scrolls slower than the world and chases the hero."""
 
     TYPE = "spider"
+    FIGHTABLE = True
     SIZE = (64, 64)
     SPAWN_X_MIN = 50
     SPAWN_X_MAX = 200
@@ -268,12 +273,6 @@ class Spider(RunEntity):
         dy = frame.hero.center_y - self.center_y
         step = self.CHASE_SPEED * frame.frame_factor
         self.y += max(-step, min(step, dy))
-
-    def on_enter(self, run: "Run", frame: FrameState, events: "RunEvents") -> None:
-        """Sting the hero: end the run and despawn the spider."""
-        run.damage()
-        events.damaged = True
-        self.done = True
 
 
 class Hill(RunEntity):
@@ -392,6 +391,14 @@ class HintDue:
     sprite_name: str
 
 
+@dataclass(frozen=True)
+class FightDue:
+    """One fight triggered by colliding with a fightable run entity."""
+
+    entity_type: str
+    sprite_name: str
+
+
 @dataclass
 class RunEvents:
     """One-shot events and profile effects produced by one Run call."""
@@ -401,6 +408,7 @@ class RunEvents:
     hints_triggered: list[HintDue] = field(default_factory=list)
     hint_shown: HintDue | None = None
     slot_used: tuple[int, str] | None = None
+    fight_started: FightDue | None = None
     outcome: RunOutcome | None = None
 
 
@@ -512,6 +520,17 @@ class Run:
     def recipe_for(self, potion_id: str):
         """Return the Recipe with the given id, or None when unknown."""
         return next((recipe for recipe in self.recipes if recipe.id == potion_id), None)
+
+    @property
+    def loadout(self) -> list:
+        """Return a copy of the remaining potion loadout slots."""
+        return list(self._loadout)
+
+    def clear_loadout_slot(self, slot_index: int) -> None:
+        """Clear one loadout slot after a fight consumed its potion."""
+        if not 0 <= slot_index < len(self._loadout):
+            raise ValueError(f"slot_index out of range: {slot_index!r}")
+        self._loadout[slot_index] = None
 
     def record_collect(self, sprite_name: str) -> None:
         """Score one collected entity and add it to the harvest."""

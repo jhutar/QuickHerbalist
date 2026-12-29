@@ -20,11 +20,13 @@ from quick_herbalist.potions import RecipeError, load_recipes  # noqa: E402
 from quick_herbalist.profile_store import YamlProfileStore  # noqa: E402
 from quick_herbalist.profiles import ProfileManager  # noqa: E402
 from quick_herbalist.screens import (  # noqa: E402
+    FightScreen,
     GameMenuScreen,
     GameOverScreen,
     GameScreen,
     GameWonScreen,
     GreenhouseScreen,
+    GymScreen,
     LoadCharacterScreen,
     MenuScreen,
     NewCharacterScreen,
@@ -59,6 +61,8 @@ class QuickHerbalistApp(App):
         self.sprite_manager = SpriteManager()
         # Level chosen on the game menu; None means the next available level.
         self.selected_level_number = None
+        # Enemy chosen on the gym screen.
+        self.selected_gym_enemy = "spider"
         try:
             self.levels = load_levels(get_asset_path("levels.yaml"), self.sprite_manager.names())
         except LevelConfigError as e:
@@ -80,8 +84,10 @@ class QuickHerbalistApp(App):
         sm.add_widget(LoadCharacterScreen(name="load_character"))
         sm.add_widget(PotionsScreen(name="potions"))
         sm.add_widget(GreenhouseScreen(name="greenhouse"))
+        sm.add_widget(GymScreen(name="gym"))
         sm.add_widget(GameMenuScreen(name="game_menu"))
         sm.add_widget(GameScreen(name="game"))
+        sm.add_widget(FightScreen(name="fight"))
         sm.add_widget(GameWonScreen(name="game_won"))
         sm.add_widget(QuitScreen(name="quit"))
         sm.add_widget(GameOverScreen(name="game_over"))

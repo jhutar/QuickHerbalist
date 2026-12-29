@@ -77,6 +77,16 @@ kivy_clock_module = types.ModuleType("kivy.clock")
 kivy_graphics_module = types.ModuleType("kivy.graphics")
 
 
+class FakeCanvas:
+    """Context-manager stand-in for a Kivy canvas."""
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+
 class RealWidget:
     """Minimal Widget stand-in for game_scene inheritance."""
 
@@ -84,9 +94,15 @@ class RealWidget:
         self.size = (100, 100)
         self.pos = (0, 0)
         self.children = []
+        self.canvas = FakeCanvas()
 
-    def add_widget(self, widget):
-        self.children.append(widget)
+    def add_widget(self, widget, *args, **kwargs):
+        index = kwargs.get("index", args[0] if args else 0)
+        self.children.insert(index, widget)
+
+    def remove_widget(self, widget, *args, **kwargs):
+        if widget in self.children:
+            self.children.remove(widget)
 
     def clear_widgets(self):
         self.children = []
@@ -123,10 +139,12 @@ kivy_module.graphics = kivy_graphics_module
 # Import the code under test
 from quick_herbalist.potions import Recipe  # noqa: E402
 from quick_herbalist.screens import (  # noqa: E402
+    FightScreen,
     GameMenuScreen,
     GameOverScreen,
     GameWonScreen,
     GreenhouseScreen,
+    GymScreen,
     MenuScreen,
     NewCharacterScreen,
     PotionsScreen,
@@ -774,6 +792,7 @@ def _setup_game_screen_app():
     app.selected_level_number = 1
     app.recipes = []
     app.profile_manager.get_run_loadout.return_value = [None, None, None]
+    app.profile_manager.get_fight_stats.return_value = {"reach": 60, "power": 10}
     app.profile_manager.hints_enabled.return_value = True
     app.profile_manager.get_seen_entities.return_value = []
     app.profile_manager.active_character_name = "herb"
@@ -949,3 +968,277 @@ def test_menu_game_over_game_won_buttons_match_game_menu_height():
             assert "height: 50" in block, f"{kv_name} {button_id} missing height: 50"
             assert "size_hint_y: None" in block, f"{kv_name} {button_id} missing size_hint_y: None"
         assert "size_hint_y: 0.15" not in text, f"{kv_name} still uses proportional row height"
+
+
+def test_game_menu_has_gym_button_and_f_shortcut():
+    """Game menu labels the gym button and opens the gym on 'f'."""
+    _make_app(next_level=1)
+    screen = GameMenuScreen()
+    screen.on_pre_enter()
+
+    assert screen.ids.gym_btn.text == "Gym"
+
+    handled = screen._on_keyboard_down(None, (102, "f"), "f", ())
+
+    assert handled is True
+    assert screen.manager.current == "gym"
+
+
+def test_gym_screen_lists_spider_and_starts_fight():
+    """Gym prep screen offers only spider and stores the selection."""
+    app = _make_app()
+    app.selected_gym_enemy = "spider"
+    screen = GymScreen()
+    screen.on_pre_enter()
+
+    assert screen.ids.title.text == "Gym"
+    assert screen.ids.enemy_lbl.text == "Enemy"
+    assert screen.ids.enemy_options.options == ["Spider"]
+    assert screen.ids.enemy_options.value == "Spider"
+    assert screen.ids.start_btn.text == "Start Fight"
+    assert screen.ids.back_btn.text == "Back to Game Menu"
+
+    screen.start_fight()
+
+    assert app.selected_gym_enemy == "spider"
+    assert screen.manager.current == "fight"
+
+
+def test_gym_screen_back_returns_to_game_menu():
+    """Gym prep back button returns to the game menu hub."""
+    _make_app()
+    screen = GymScreen()
+    screen.on_back()
+    assert screen.manager.current == "game_menu"
+
+
+def test_game_screen_fight_event_pauses_run_and_starts_fight(monkeypatch):
+    """A fight_started event swaps the paused run view for a fight view."""
+    from quick_herbalist.run import FightDue, RunEvents
+    from quick_herbalist.screens import game_flow
+
+    app = _setup_game_screen_app()
+    screen = game_flow.GameScreen()
+    screen.run = MagicMock()
+    screen.run.loadout = [None, None, None]
+    screen.game_view = MagicMock()
+    screen.widgets.append(screen.game_view)
+    view_cls = MagicMock()
+    monkeypatch.setattr(game_flow, "FightView", view_cls)
+    monkeypatch.setattr(game_flow, "FightAI", MagicMock())
+
+    screen._on_run_events(RunEvents(fight_started=FightDue("spider", "spider_sprite")))
+
+    screen.game_view.pause_game.assert_called_once_with()
+    assert screen.game_view not in screen.widgets
+    assert screen.fight_view is view_cls.return_value
+    view_cls.return_value.start.assert_called_once_with()
+    assert screen.fight_view in screen.widgets
+    app.sprite_manager.geometry.assert_any_call("spider_sprite")
+
+
+def test_game_screen_fight_win_resumes_run_and_records_stats(monkeypatch):
+    """Winning a run fight records the upgrade and resumes the paused run."""
+    from quick_herbalist.fight import FightOutcome
+    from quick_herbalist.screens import game_flow
+
+    app = _setup_game_screen_app()
+    screen = game_flow.GameScreen()
+    fight_view = MagicMock()
+    screen.fight_view = fight_view
+    screen.game_view = MagicMock()
+    screen.widgets.append(fight_view)
+
+    screen._on_fight_finished(FightOutcome.WON)
+
+    app.profile_manager.record_fight_win.assert_called_once_with()
+    fight_view.stop.assert_called_once_with()
+    assert fight_view not in screen.widgets
+    assert screen.fight_view is None
+    assert screen.game_view in screen.widgets
+    screen.game_view.resume_game.assert_called_once_with()
+
+
+def test_game_screen_fight_loss_goes_to_game_over_with_run_stats():
+    """Losing a run fight fails the run and shows current score/distance."""
+    from quick_herbalist.fight import FightOutcome
+    from quick_herbalist.screens import game_flow
+
+    app = _setup_game_screen_app()
+    app.root.current = "game"
+    screen = game_flow.GameScreen()
+    screen.fight_view = MagicMock()
+    screen.game_view = MagicMock()
+    screen.run = MagicMock()
+    screen.run.score = 5
+    screen.run.distance = 12.5
+    screen.run.harvest = {"dandelion_sprite": 2}
+
+    screen._on_fight_finished(FightOutcome.LOST)
+
+    app.profile_manager.record_fight_win.assert_not_called()
+    assert app.root.current == "game_over"
+    go_screen = app.root.get_screen.return_value
+    assert go_screen.score == 5
+    assert go_screen.distance == 12.5
+
+
+def test_game_screen_fight_abandon_fails_run():
+    """Abandoning a paused run fight ends the run at its current stats."""
+    from quick_herbalist.screens import game_flow
+
+    app = _setup_game_screen_app()
+    app.root.current = "game"
+    screen = game_flow.GameScreen()
+    screen.fight_view = MagicMock()
+    screen.game_view = MagicMock()
+    screen.run = MagicMock()
+    screen.run.score = 3
+    screen.run.distance = 7.0
+    screen.run.harvest = {}
+
+    screen._on_fight_abandoned()
+
+    assert app.root.current == "game_over"
+    go_screen = app.root.get_screen.return_value
+    assert go_screen.score == 3
+    assert go_screen.distance == 7.0
+
+
+def test_game_screen_fight_slot_used_clears_run_and_profile_slots():
+    """A fight-consumed potion clears both the run loadout and profile slot."""
+    from quick_herbalist.screens import game_flow
+
+    app = _setup_game_screen_app()
+    screen = game_flow.GameScreen()
+    screen.run = MagicMock()
+
+    screen._on_fight_slot_used(1, "potion_magnetism")
+
+    screen.run.clear_loadout_slot.assert_called_once_with(1)
+    app.profile_manager.use_run_slot.assert_called_once_with(1)
+
+
+def test_game_screen_escape_during_fight_routes_to_fight_view():
+    """Fight input, including Escape, goes to FightView instead of quit."""
+    from quick_herbalist.screens import game_flow
+
+    app = _setup_game_screen_app()
+    screen = game_flow.GameScreen()
+    screen.fight_view = MagicMock()
+    screen.fight_view.on_keyboard_down.return_value = True
+    screen.game_view = MagicMock()
+
+    handled = screen._on_keyboard_down(None, (27, "escape"), "", ())
+
+    assert handled is True
+    screen.fight_view.on_keyboard_down.assert_called_once_with("escape")
+    assert app.root.current == "game"
+
+
+def test_fight_screen_enter_builds_fight_and_starts_view(monkeypatch):
+    """Gym fight screen builds a spider fight and starts its view."""
+    from quick_herbalist.run import SpriteGeometry
+    from quick_herbalist.screens import fight_screen
+
+    app = _setup_game_screen_app()
+    app.selected_gym_enemy = "spider"
+    geometry = SpriteGeometry(region_size=(128, 128), hitbox=(0, 0, 128, 128))
+    app.sprite_manager.geometry.side_effect = lambda name: geometry
+    monkeypatch.setattr(fight_screen, "FightView", MagicMock())
+    monkeypatch.setattr(fight_screen, "FightAI", MagicMock())
+
+    screen = FightScreen()
+    screen.on_enter()
+
+    assert screen.fight.enemy.size == (64, 64)
+    assert screen.fight_view is fight_screen.FightView.return_value
+    screen.fight_view.start.assert_called_once_with()
+    assert screen.fight_view in screen.widgets
+
+
+def test_fight_screen_win_records_upgrade_and_shows_overlay(monkeypatch):
+    """Gym win saves both stats and shows the localized result overlay."""
+    from quick_herbalist.fight import FightOutcome
+    from quick_herbalist.screens import fight_screen
+
+    app = _setup_game_screen_app()
+    app.profile_manager.record_fight_win.return_value = {"reach": 64, "power": 12}
+    overlay_cls = MagicMock()
+    overlay = overlay_cls.return_value
+    monkeypatch.setattr(fight_screen, "FightResultOverlay", overlay_cls)
+    screen = FightScreen()
+    fight_view = MagicMock()
+    screen.fight_view = fight_view
+
+    screen._on_finished(FightOutcome.WON)
+
+    app.profile_manager.record_fight_win.assert_called_once_with()
+    fight_view.stop.assert_called_once_with()
+    assert screen.fight_view is None
+    args = overlay_cls.call_args.args
+    assert args[0] == "Fight Won"
+    assert args[1] == "Reach: 64    Power: 12"
+    assert screen.result_overlay is overlay
+    assert overlay in screen.widgets
+
+
+def test_fight_screen_loss_does_not_record_upgrade(monkeypatch):
+    """Gym loss shows the lost overlay without changing stats."""
+    from quick_herbalist.fight import FightOutcome
+    from quick_herbalist.screens import fight_screen
+
+    app = _setup_game_screen_app()
+    app.profile_manager.get_fight_stats.return_value = {"reach": 60, "power": 10}
+    overlay_cls = MagicMock()
+    monkeypatch.setattr(fight_screen, "FightResultOverlay", overlay_cls)
+    screen = FightScreen()
+    screen.fight_view = MagicMock()
+
+    screen._on_finished(FightOutcome.LOST)
+
+    app.profile_manager.record_fight_win.assert_not_called()
+    assert overlay_cls.call_args.args[0] == "Fight Lost"
+    assert overlay_cls.call_args.args[1] == "Reach: 60    Power: 10"
+
+
+def test_fight_screen_abandon_returns_to_game_menu():
+    """Abandoning a gym fight returns to the game menu hub."""
+    _setup_game_screen_app()
+    screen = FightScreen()
+    screen.fight_view = MagicMock()
+
+    screen._on_abandon()
+
+    assert screen.manager.current == "game_menu"
+    assert screen.fight_view is None
+
+
+def test_fight_screen_slot_used_consumes_profile_potion():
+    """Gym fight potion use consumes the profile run slot."""
+    app = _setup_game_screen_app()
+    screen = FightScreen()
+
+    screen._on_slot_used(0, "potion_magnetism")
+
+    app.profile_manager.use_run_slot.assert_called_once_with(0)
+
+
+def test_fight_screen_keyboard_routes_to_fight_or_result():
+    """Fight keys go to the view while active and to menu on result."""
+    _setup_game_screen_app()
+    screen = FightScreen()
+    screen.fight_view = MagicMock()
+    screen.fight_view.on_keyboard_down.return_value = True
+
+    handled = screen._on_keyboard_down(None, (27, "escape"), "", ())
+
+    assert handled is True
+    screen.fight_view.on_keyboard_down.assert_called_once_with("escape")
+
+    screen.fight_view = None
+    screen.result_overlay = MagicMock()
+    handled = screen._on_keyboard_down(None, (27, "escape"), "", ())
+
+    assert handled is True
+    assert screen.manager.current == "game_menu"

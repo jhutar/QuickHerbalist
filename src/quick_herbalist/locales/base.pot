@@ -11,6 +11,9 @@ msgstr ""
 "Generated-By: update_pot.py\n"
 
 
+msgid "Abandon"
+msgstr ""
+
 msgid "Active Character: "
 msgstr ""
 
@@ -18,6 +21,9 @@ msgid "Back to Game Menu"
 msgstr ""
 
 msgid "Back to Main Menu"
+msgstr ""
+
+msgid "Block"
 msgstr ""
 
 msgid "Brewed: "
@@ -53,7 +59,16 @@ msgstr ""
 msgid "Duration: "
 msgstr ""
 
+msgid "Enemy"
+msgstr ""
+
 msgid "Enter Character Name"
+msgstr ""
+
+msgid "Fight Lost"
+msgstr ""
+
+msgid "Fight Won"
 msgstr ""
 
 msgid "Flower"
@@ -69,6 +84,15 @@ msgid "Game Menu"
 msgstr ""
 
 msgid "Greenhouse"
+msgstr ""
+
+msgid "Gym"
+msgstr ""
+
+msgid "HP"
+msgstr ""
+
+msgid "Hero"
 msgstr ""
 
 msgid "Hill"
@@ -107,6 +131,12 @@ msgstr ""
 msgid "None"
 msgstr ""
 
+msgid "Pause"
+msgstr ""
+
+msgid "Paused"
+msgstr ""
+
 msgid "Placeholder Screen: Future greenhouse system will be here!"
 msgstr ""
 
@@ -114,6 +144,9 @@ msgid "Play Again"
 msgstr ""
 
 msgid "Potion Crafting"
+msgstr ""
+
+msgid "Power: "
 msgstr ""
 
 msgid "Press 'q' to quit"
@@ -131,7 +164,13 @@ msgstr ""
 msgid "Quit"
 msgstr ""
 
+msgid "Reach: "
+msgstr ""
+
 msgid "Restart the game to apply language changes."
+msgstr ""
+
+msgid "Resume"
 msgstr ""
 
 msgid "Rock"
@@ -149,7 +188,13 @@ msgstr ""
 msgid "Spider"
 msgstr ""
 
-msgid "Spiders crawl toward you and their sting ends the run. Keep your distance."
+msgid "Spiders crawl toward you. Touching one starts a fight."
+msgstr ""
+
+msgid "Stamina"
+msgstr ""
+
+msgid "Start Fight"
 msgstr ""
 
 msgid "Start Game"
@@ -162,6 +207,9 @@ msgid "Stone"
 msgstr ""
 
 msgid "Stones are obstacles you need to avoid. If you run into them, your mission is over."
+msgstr ""
+
+msgid "Strike"
 msgstr ""
 
 msgid "Tutorial popups shown the first time you encounter each game entity."

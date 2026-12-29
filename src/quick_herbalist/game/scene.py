@@ -59,6 +59,16 @@ class GameView(Widget):
         self.active = True
         Clock.schedule_interval(self.update, 1.0 / 60)
 
+    def pause_game(self):
+        """Pause the update loop while keeping run and widget state intact."""
+        self.active = False
+        Clock.unschedule(self.update)
+
+    def resume_game(self):
+        """Resume the update loop after a paused fight."""
+        self.active = True
+        Clock.schedule_interval(self.update, 1.0 / 60)
+
     def stop_game(self):
         """Stop the update loop, cancel collect swap, and clear hints."""
         self.active = False

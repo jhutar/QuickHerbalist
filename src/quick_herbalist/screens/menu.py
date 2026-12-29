@@ -78,6 +78,7 @@ class GameMenuScreen(KeyboardScreen):
         self._build_level_buttons()
         self.ids.potions_btn.text = _("Create Potions")
         self.ids.greenhouse_btn.text = _("Greenhouse")
+        self.ids.gym_btn.text = _("Gym")
         self.ids.back_btn.text = _("Back to Main Menu")
 
     def _build_level_buttons(self):
@@ -107,6 +108,9 @@ class GameMenuScreen(KeyboardScreen):
             return True
         elif key == "g":
             self.manager.current = "greenhouse"
+            return True
+        elif key == "f":
+            self.manager.current = "gym"
             return True
         return super()._on_keyboard_down(keyboard, keycode, text, modifiers)
 

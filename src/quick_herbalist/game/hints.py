@@ -29,7 +29,7 @@ ENTITY_HINTS = {
     ),
     "spider": (
         _("Spider"),
-        _("Spiders crawl toward you and their sting ends the run. Keep your distance."),
+        _("Spiders crawl toward you. Touching one starts a fight."),
     ),
     "hill": (
         _("Hill"),

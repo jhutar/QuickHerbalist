@@ -9,9 +9,12 @@ from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.label import Label
 
 from quick_herbalist.core.level_config import level_for
+from quick_herbalist.fight import Fight, FightOutcome
+from quick_herbalist.fight_ai import FightAI
+from quick_herbalist.game.fight_view import FightView
 from quick_herbalist.game.scene import GameView
 from quick_herbalist.localization import _
-from quick_herbalist.run import Outcome, Run
+from quick_herbalist.run import Outcome, Run, RunOutcome
 from quick_herbalist.screens.base import KeyboardScreen, load_screen_kv
 
 logger = logging.getLogger(__name__)
@@ -24,6 +27,7 @@ class GameScreen(KeyboardScreen):
     """Screen displaying the game view and owning profile and screen flow."""
 
     _win_switch_event = None
+    fight_view = None
 
     def on_enter(self):
         """Build the run for this level, create the view, and start the loop."""
@@ -40,6 +44,7 @@ class GameScreen(KeyboardScreen):
             geometry=self._build_geometry(app.sprite_manager, level),
         )
         self._win_switch_event = None
+        self.fight_view = None
         self.game_view = GameView(
             self.run,
             app.sprite_manager,
@@ -65,6 +70,78 @@ class GameScreen(KeyboardScreen):
             app.profile_manager.use_run_slot(slot_index)
         if events.outcome is not None:
             self._handle_outcome(events.outcome)
+            return
+        if events.fight_started is not None:
+            self._start_fight(events.fight_started)
+
+    def _start_fight(self, fight_due):
+        """Pause the run and swap its view for a fight against the collided enemy."""
+        app = App.get_running_app()
+        self.game_view.pause_game()
+        self.remove_widget(self.game_view)
+        enemy_name = _("Spider") if fight_due.entity_type == "spider" else fight_due.entity_type
+        fight = Fight(
+            hero_geometry=app.sprite_manager.geometry("hero_sprite"),
+            enemy_geometry=app.sprite_manager.geometry(fight_due.sprite_name),
+            hero_stats=app.profile_manager.get_fight_stats(),
+            loadout=self.run.loadout,
+            ai=FightAI(),
+        )
+        self.fight_view = FightView(
+            fight,
+            app.sprite_manager,
+            enemy_sprite=fight_due.sprite_name,
+            enemy_name=enemy_name,
+            recipes=app.recipes,
+            on_finished=self._on_fight_finished,
+            on_slot_used=self._on_fight_slot_used,
+            on_abandon=self._on_fight_abandoned,
+        )
+        self.add_widget(self.fight_view)
+        self.fight_view.start()
+
+    def _on_fight_finished(self, outcome):
+        """Resume the run on a fight win, or fail the run on a fight loss."""
+        app = App.get_running_app()
+        self._remove_fight_view()
+        if outcome == FightOutcome.WON:
+            app.profile_manager.record_fight_win()
+            self.add_widget(self.game_view)
+            self.game_view.resume_game()
+            return
+        self._show_game_over(
+            RunOutcome(
+                result=Outcome.LOST,
+                score=self.run.score,
+                distance=self.run.distance,
+                harvest=dict(self.run.harvest),
+            )
+        )
+
+    def _on_fight_slot_used(self, slot_index, potion_id):
+        """Consume a fight-used potion from both the run and the profile loadout."""
+        self.run.clear_loadout_slot(slot_index)
+        App.get_running_app().profile_manager.use_run_slot(slot_index)
+
+    def _on_fight_abandoned(self):
+        """Fail the run after the player abandons a pause during a run fight."""
+        self._remove_fight_view()
+        self._show_game_over(
+            RunOutcome(
+                result=Outcome.LOST,
+                score=self.run.score,
+                distance=self.run.distance,
+                harvest=dict(self.run.harvest),
+            )
+        )
+
+    def _remove_fight_view(self):
+        """Stop and detach the fight view when present."""
+        if self.fight_view is None:
+            return
+        self.fight_view.stop()
+        self.remove_widget(self.fight_view)
+        self.fight_view = None
 
     def _handle_outcome(self, outcome):
         """Save a win or switch immediately to game over on a loss."""
@@ -107,6 +184,7 @@ class GameScreen(KeyboardScreen):
         if event is not None:
             Clock.unschedule(event)
             self._win_switch_event = None
+        self._remove_fight_view()
         self.game_view.stop_game()
         self.remove_widget(self.game_view)
         super().on_leave()
@@ -114,6 +192,8 @@ class GameScreen(KeyboardScreen):
     def _on_keyboard_down(self, keyboard, keycode, text, modifiers):
         """Handle keyboard shortcuts for the game screen."""
         key = keycode[1]
+        if getattr(self, "fight_view", None) is not None:
+            return self.fight_view.on_keyboard_down(key)
         # An open hint box owns the keyboard: its close keys must win over
         # the quit shortcut below, so route to the game view first.
         if self.game_view.hint_active:
@@ -126,6 +206,8 @@ class GameScreen(KeyboardScreen):
     def _on_keyboard_up(self, keyboard, keycode):
         """Handle keyboard key up events."""
         key = keycode[1]
+        if getattr(self, "fight_view", None) is not None:
+            return self.fight_view.on_keyboard_up(key)
         return self.game_view.on_keyboard_up(key)
 
 

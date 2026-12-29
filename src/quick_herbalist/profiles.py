@@ -8,10 +8,35 @@ import copy
 import enum
 import logging
 
+from quick_herbalist.fight import (
+    FIGHT_BASE_POWER,
+    FIGHT_BASE_REACH,
+    FIGHT_MAX_POWER,
+    FIGHT_MAX_REACH,
+    FIGHT_POWER_STEP,
+    FIGHT_REACH_STEP,
+)
 from quick_herbalist.potions import RUN_SLOT_COUNT
 from quick_herbalist.profile_store import ProfileStore, ProfileStoreError
 
 logger = logging.getLogger(__name__)
+
+
+def default_fight_stats():
+    """Return the base fight reach and power for a new character."""
+    return {"reach": int(FIGHT_BASE_REACH), "power": int(FIGHT_BASE_POWER)}
+
+
+def normalize_fight_stats(raw):
+    """Return a valid fight stats dict, filling missing or bad values with defaults."""
+    stats = default_fight_stats()
+    if not isinstance(raw, dict):
+        return stats
+    for key in ("reach", "power"):
+        value = raw.get(key)
+        if isinstance(value, (int, float)) and not isinstance(value, bool) and value >= 0:
+            stats[key] = int(value)
+    return stats
 
 
 class ProfileErrorCode(enum.StrEnum):
@@ -115,6 +140,7 @@ class ProfileManager:
             char.setdefault("cauldron", {})
             char.setdefault("seen_entities", [])
             char.setdefault("show_hints", True)
+            char["fight"] = normalize_fight_stats(char.get("fight"))
             loadout = char.get("run_loadout")
             if not isinstance(loadout, list):
                 char["run_loadout"] = [None] * RUN_SLOT_COUNT
@@ -168,6 +194,7 @@ class ProfileManager:
             "cauldron": {},
             "seen_entities": [],
             "show_hints": bool(show_hints),
+            "fight": default_fight_stats(),
         }
 
         self.active_character_name = stripped_name
@@ -204,6 +231,24 @@ class ProfileManager:
         if entity_type not in seen:
             seen.append(entity_type)
             self.save_config()
+
+    def get_fight_stats(self):
+        """Return the active character's fight reach and power."""
+        char = self.active_character
+        if char is None:
+            return default_fight_stats()
+        return normalize_fight_stats(char.get("fight"))
+
+    def record_fight_win(self):
+        """Improve both fight stats by one win, cap them, save, and return them."""
+        self._require_active()
+        char = self.characters[self.active_character_name]
+        stats = normalize_fight_stats(char.get("fight"))
+        stats["reach"] = min(int(FIGHT_MAX_REACH), stats["reach"] + int(FIGHT_REACH_STEP))
+        stats["power"] = min(int(FIGHT_MAX_POWER), stats["power"] + int(FIGHT_POWER_STEP))
+        char["fight"] = stats
+        self.save_config()
+        return dict(stats)
 
     def next_level_number(self):
         """Return the 1-based level number the active character plays next."""

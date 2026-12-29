@@ -11,6 +11,9 @@ msgstr ""
 "po-revision-date: 2026-11-13\n"
 "project-id-version: 0.1\n"
 
+msgid "Abandon"
+msgstr "Abandon"
+
 msgid "Active Character: "
 msgstr "Active Character: "
 
@@ -19,6 +22,9 @@ msgstr "Back to Game Menu"
 
 msgid "Back to Main Menu"
 msgstr "Back to Main Menu"
+
+msgid "Block"
+msgstr "Block"
 
 msgid "Brewed: "
 msgstr "Brewed: "
@@ -53,15 +59,23 @@ msgstr "Drag onto cauldron to mix"
 msgid "Duration: "
 msgstr "Duration: "
 
+msgid "Enemy"
+msgstr "Enemy"
+
 msgid "Enter Character Name"
 msgstr "Enter Character Name"
+
+msgid "Fight Lost"
+msgstr "Fight Lost"
+
+msgid "Fight Won"
+msgstr "Fight Won"
 
 msgid "Flower"
 msgstr "Flower"
 
 msgid "Flowers are collectible. Run through them to add them to your harvest."
-msgstr ""
-"Flowers are collectible. Run through them to add them to your harvest."
+msgstr "Flowers are collectible. Run through them to add them to your harvest."
 
 msgid "GAME OVER!"
 msgstr "GAME OVER!"
@@ -71,6 +85,15 @@ msgstr "Game Menu"
 
 msgid "Greenhouse"
 msgstr "Greenhouse"
+
+msgid "Gym"
+msgstr "Gym"
+
+msgid "HP"
+msgstr "HP"
+
+msgid "Hero"
+msgstr "Hero"
 
 msgid "Hill"
 msgstr "Hill"
@@ -108,6 +131,12 @@ msgstr "No potions yet"
 msgid "None"
 msgstr "None"
 
+msgid "Pause"
+msgstr "Pause"
+
+msgid "Paused"
+msgstr "Paused"
+
 msgid "Placeholder Screen: Future greenhouse system will be here!"
 msgstr "Placeholder Screen: Future greenhouse system will be here!"
 
@@ -116,6 +145,9 @@ msgstr "Play Again"
 
 msgid "Potion Crafting"
 msgstr "Potion Crafting"
+
+msgid "Power: "
+msgstr "Power: "
 
 msgid "Press 'q' to quit"
 msgstr "Press 'q' to quit"
@@ -132,18 +164,20 @@ msgstr "Quick Herbalist"
 msgid "Quit"
 msgstr "Quit"
 
+msgid "Reach: "
+msgstr "Reach: "
+
 msgid "Restart the game to apply language changes."
 msgstr "Restart the game to apply language changes."
+
+msgid "Resume"
+msgstr "Resume"
 
 msgid "Rock"
 msgstr "Rock"
 
-msgid ""
-"Rocks are huge obstacles you cannot pass. If you run into them, your mission"
-" is over."
-msgstr ""
-"Rocks are huge obstacles you cannot pass. If you run into them, your mission"
-" is over."
+msgid "Rocks are huge obstacles you cannot pass. If you run into them, your mission is over."
+msgstr "Rocks are huge obstacles you cannot pass. If you run into them, your mission is over."
 
 msgid "Select Character"
 msgstr "Select Character"
@@ -154,10 +188,14 @@ msgstr "Show in-game hints"
 msgid "Spider"
 msgstr "Spider"
 
-msgid ""
-"Spiders crawl toward you and their sting ends the run. Keep your distance."
-msgstr ""
-"Spiders crawl toward you and their sting ends the run. Keep your distance."
+msgid "Spiders crawl toward you. Touching one starts a fight."
+msgstr "Spiders crawl toward you. Touching one starts a fight."
+
+msgid "Stamina"
+msgstr "Stamina"
+
+msgid "Start Fight"
+msgstr "Start Fight"
 
 msgid "Start Game"
 msgstr "Start Game"
@@ -168,12 +206,11 @@ msgstr "Start Level "
 msgid "Stone"
 msgstr "Stone"
 
-msgid ""
-"Stones are obstacles you need to avoid. If you run into them, your mission "
-"is over."
-msgstr ""
-"Stones are obstacles you need to avoid. If you run into them, your mission "
-"is over."
+msgid "Stones are obstacles you need to avoid. If you run into them, your mission is over."
+msgstr "Stones are obstacles you need to avoid. If you run into them, your mission is over."
+
+msgid "Strike"
+msgstr "Strike"
 
 msgid "Tutorial popups shown the first time you encounter each game entity."
 msgstr "Tutorial popups shown the first time you encounter each game entity."
