@@ -91,16 +91,20 @@ class HintBox(Widget):
         self.image.size = (IMAGE_SIZE, IMAGE_SIZE)
         self.add_widget(self.image)
 
+        title_size = (BOX_W - IMAGE_SIZE - 60, 60)
         self.add_widget(
             Label(
                 text=title,
                 font_size=_TITLE_FONT,
                 color=_WHITE,
                 halign="right",
-                size=(BOX_W - IMAGE_SIZE - 60, 60),
+                valign="bottom",
+                size=title_size,
+                text_size=title_size,
                 pos=(BOX_X + IMAGE_SIZE + 40, BOX_Y + BOX_H - 70),
             )
         )
+        desc_size = (BOX_W - IMAGE_SIZE - 60, 110)
         self.add_widget(
             Label(
                 text=description,
@@ -109,7 +113,8 @@ class HintBox(Widget):
                 halign="right",
                 valign="bottom",
                 wrap=True,
-                size=(BOX_W - IMAGE_SIZE - 40, 110),
+                size=desc_size,
+                text_size=desc_size,
                 pos=(BOX_X + IMAGE_SIZE + 40, BOX_Y + 10),
             )
         )

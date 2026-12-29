@@ -305,6 +305,18 @@ def test_hint_box_has_solid_background():
     assert _BG[3] == 1.0
 
 
+def test_hint_box_labels_wrap_within_box():
+    """Hint labels set text_size inside the box so long text wraps instead of overflowing."""
+    box = HintBox(
+        _make_sprite_manager(), "stone_sprite", "Stone", "long " * 40, on_close=lambda: None
+    )
+    labels = [child for child in box.children if child.text_size == child.size]
+    assert len(labels) == 2
+    for label in labels:
+        assert label.text_size == label.size
+        assert label.text_size[0] < box.box_rect[2]
+
+
 @pytest.mark.parametrize(
     ("pos_factory", "id_name"),
     [
