@@ -110,3 +110,24 @@ def test_ai_has_no_actions_when_fight_finished():
     for _ in range(10):
         fight.step(1.0 / 60)
     assert fight.enemy.x == x
+
+
+def test_ai_retreats_periodically_without_being_hit():
+    """Enemy occasionally steps back on its own so it does not press constantly."""
+    fight = _fight(rng_value=0.99)
+    _place_in_reach(fight)
+    ai = fight.ai
+    moves = [ai.update(fight, 0.1).move_x for _ in range(50)]
+    assert 1 in moves
+    assert moves.count(1) < 10
+    assert moves.index(1) >= 20
+
+
+def test_ai_does_not_retreat_voluntarily_when_hero_far():
+    """The periodic retreat timer does not make the enemy run away from afar."""
+    fight = _fight(rng_value=0.99)
+    fight.hero.x = 100.0
+    fight.enemy.x = 650.0
+    ai = fight.ai
+    moves = [ai.update(fight, 0.1).move_x for _ in range(50)]
+    assert 1 not in moves
