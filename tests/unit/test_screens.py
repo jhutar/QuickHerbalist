@@ -121,6 +121,7 @@ kivy_uix_label_module.Label = MagicMock()
 kivy_clock_module.Clock = MagicMock()
 kivy_graphics_module.Color = MagicMock()
 kivy_graphics_module.Rectangle = MagicMock()
+kivy_graphics_module.Line = MagicMock()
 
 sys.modules["kivy.uix.boxlayout"] = kivy_boxlayout_module
 sys.modules["kivy.uix.widget"] = kivy_uix_widget_module

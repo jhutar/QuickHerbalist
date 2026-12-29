@@ -141,6 +141,7 @@ kivy_core_image_module.Image = MagicMock()
 kivy_core_image_module.Image.return_value.texture.get_region.return_value = MagicMock()
 kivy_graphics_module.Rectangle = MagicMock()
 kivy_graphics_module.Color = MagicMock()
+kivy_graphics_module.Line = MagicMock()
 kivy_clock_module.Clock = FakeClock()
 
 kivy_uix_module.widget = kivy_widget_module
@@ -158,6 +159,7 @@ sys.modules["kivy.core.image"] = kivy_core_image_module
 sys.modules["kivy.clock"] = kivy_clock_module
 sys.modules["kivy.graphics"] = kivy_graphics_module
 
+from quick_herbalist import debug  # noqa: E402
 from quick_herbalist.core.animated_sprite import AnimatedSprite  # noqa: E402
 from quick_herbalist.core.frame import Frame  # noqa: E402
 
@@ -277,3 +279,23 @@ def test_reattaching_ancestor_reschedules_clock_without_duplicates(clock):
     assert clock.schedule_calls.count(sprite.update) == 2
     clock.tick_all(0.02)
     assert sprite.current_frame_index == 1
+
+
+def test_debug_mode_draws_red_bounding_box_around_sprite(clock, monkeypatch):
+    """Debug mode adds a red outline rectangle synced to sprite geometry."""
+    monkeypatch.setattr(debug, "enabled", True)
+    with patch("quick_herbalist.core.animated_sprite.Line") as line_cls:
+        sprite = _make_sprite()
+
+    assert sprite._debug_rect is line_cls.return_value
+    line_cls.assert_called_once_with(rectangle=(0, 0, 100, 100), width=1.5)
+    sprite.pos = (5, 6)
+    sprite.size = (20, 30)
+    sprite.update_rect()
+    assert sprite._debug_rect.rectangle == (5, 6, 20, 30)
+
+
+def test_debug_mode_off_adds_no_bounding_box(clock, monkeypatch):
+    """Without debug mode no red bounding rectangle is created."""
+    monkeypatch.setattr(debug, "enabled", False)
+    assert _make_sprite()._debug_rect is None

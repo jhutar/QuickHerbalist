@@ -76,6 +76,7 @@ sys.modules["kivy.graphics"] = kivy_graphics_module
 kivy_clock_module.Clock = MagicMock()
 kivy_graphics_module.Color = MagicMock()
 kivy_graphics_module.Rectangle = MagicMock()
+kivy_graphics_module.Line = MagicMock()
 kivy_label_module.Label = MagicMock(side_effect=lambda **kwargs: MagicMock(**kwargs))
 
 # Import the code under test

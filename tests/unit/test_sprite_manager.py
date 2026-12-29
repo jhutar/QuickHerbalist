@@ -63,6 +63,7 @@ kivy_core_image_module.Image.return_value.texture.get_region.return_value = Magi
 
 kivy_graphics_module.Rectangle = MagicMock()
 kivy_graphics_module.Color = MagicMock()
+kivy_graphics_module.Line = MagicMock()
 kivy_clock_module.Clock = MagicMock()
 kivy_clock_module.Clock.schedule_interval = MagicMock()
 

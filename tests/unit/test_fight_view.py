@@ -93,6 +93,10 @@ class FakeGraphics:
     def Rectangle(*args, **kwargs):
         return FakeRect(*args, **kwargs)
 
+    @staticmethod
+    def Line(*args, **kwargs):
+        return FakeRect()
+
 
 kivy_widget_module.Widget = FakeWidget
 kivy_label_module.Label = FakeWidget
@@ -101,6 +105,7 @@ kivy_image_module.Image = FakeWidget
 kivy_clock_module.Clock = FakeClock
 kivy_graphics_module.Color = FakeGraphics.Color
 kivy_graphics_module.Rectangle = FakeGraphics.Rectangle
+kivy_graphics_module.Line = FakeGraphics.Line
 sys.modules["kivy"] = kivy_module
 sys.modules["kivy.uix"] = kivy_uix_module
 sys.modules["kivy.uix.widget"] = kivy_widget_module

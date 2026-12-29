@@ -1,7 +1,8 @@
 from kivy.clock import Clock
-from kivy.graphics import Color, Rectangle
+from kivy.graphics import Color, Line, Rectangle
 from kivy.uix.widget import Widget
 
+from quick_herbalist import debug
 from quick_herbalist.core.frame import Frame
 
 
@@ -56,6 +57,7 @@ class AnimatedSprite(Widget):
         """Create widget with sprite name and resolved Frame values."""
         self._event = None
         self._tracked_ancestors = []
+        self._debug_rect = None
         super().__init__(**kwargs)
         self.sprite_name = sprite_name
         self.frames_data = frames_data or []
@@ -68,6 +70,11 @@ class AnimatedSprite(Widget):
         with self.canvas:
             Color(1, 1, 1, 1)
             self.rect = Rectangle(pos=self.pos, size=self.size)
+
+        if debug.enabled:
+            with self.canvas:
+                Color(1, 0, 0, 1)
+                self._debug_rect = Line(rectangle=(*self.pos, *self.size), width=1.5)
 
         self.bind(pos=self.update_rect)
         self.bind(size=self.update_rect_size)
@@ -117,10 +124,17 @@ class AnimatedSprite(Widget):
     def update_rect(self, *args):
         """Keep the texture rectangle synced with widget position."""
         self.rect.pos = self.pos
+        self._update_debug_rect()
 
     def update_rect_size(self, *args):
         """Keep the texture rectangle synced with widget size."""
         self.rect.size = self.size
+        self._update_debug_rect()
+
+    def _update_debug_rect(self):
+        """Keep the red debug bounding outline synced with widget geometry."""
+        if self._debug_rect is not None:
+            self._debug_rect.rectangle = (*self.pos, *self.size)
 
     def _load_frame(self, index):
         """Load Frame texture region and update widget size."""
