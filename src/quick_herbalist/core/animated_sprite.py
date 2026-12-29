@@ -53,16 +53,18 @@ class AnimationStateController:
 class AnimatedSprite(Widget):
     """Widget that renders an animated Sprite while attached to the widget tree."""
 
-    def __init__(self, sprite_name, frames_data, **kwargs):
-        """Create widget with sprite name and resolved Frame values."""
+    def __init__(self, sprite_name, frames_data, hitbox=None, **kwargs):
+        """Create widget with sprite name, resolved Frame values, and optional hitbox."""
         self._event = None
         self._tracked_ancestors = []
         self._debug_rect = None
+        self._debug_hitbox_rect = None
         super().__init__(**kwargs)
         self.sprite_name = sprite_name
         self.frames_data = frames_data or []
         if not self.frames_data:
             raise ValueError(f"No frames for sprite '{sprite_name}'")
+        self._hitbox = hitbox
 
         # Delegate clock-ticks and time progression to the AnimationStateController
         self.controller = AnimationStateController(self.frames_data)
@@ -73,8 +75,13 @@ class AnimatedSprite(Widget):
 
         if debug.enabled:
             with self.canvas:
-                Color(1, 0, 0, 1)
+                Color(1, 0.5, 0, 1)
                 self._debug_rect = Line(rectangle=(*self.pos, *self.size), width=1.5)
+                if self._hitbox is not None:
+                    Color(1, 0, 0, 1)
+                    self._debug_hitbox_rect = Line(
+                        rectangle=self._debug_hitbox_geometry(), width=1.5
+                    )
 
         self.bind(pos=self.update_rect)
         self.bind(size=self.update_rect_size)
@@ -132,9 +139,25 @@ class AnimatedSprite(Widget):
         self._update_debug_rect()
 
     def _update_debug_rect(self):
-        """Keep the red debug bounding outline synced with widget geometry."""
+        """Keep debug sprite and hitbox outlines synced with widget geometry."""
         if self._debug_rect is not None:
             self._debug_rect.rectangle = (*self.pos, *self.size)
+        if self._debug_hitbox_rect is not None:
+            self._debug_hitbox_rect.rectangle = self._debug_hitbox_geometry()
+
+    def _debug_hitbox_geometry(self):
+        """Return the scaled world-space hitbox rectangle for debug drawing."""
+        region_w = self.frames_data[0].w
+        region_h = self.frames_data[0].h
+        x, y, w, h = self._hitbox
+        scale_x = self.size[0] / region_w
+        scale_y = self.size[1] / region_h
+        return (
+            self.pos[0] + x * scale_x,
+            self.pos[1] + y * scale_y,
+            w * scale_x,
+            h * scale_y,
+        )
 
     def _load_frame(self, index):
         """Load Frame texture region and update widget size."""

@@ -281,21 +281,37 @@ def test_reattaching_ancestor_reschedules_clock_without_duplicates(clock):
     assert sprite.current_frame_index == 1
 
 
-def test_debug_mode_draws_red_bounding_box_around_sprite(clock, monkeypatch):
-    """Debug mode adds a red outline rectangle synced to sprite geometry."""
+def test_debug_mode_draws_orange_sprite_box_and_red_hitbox(clock, monkeypatch):
+    """Debug mode draws an orange sprite box and a scaled red hitbox inside it."""
     monkeypatch.setattr(debug, "enabled", True)
-    with patch("quick_herbalist.core.animated_sprite.Line") as line_cls:
-        sprite = _make_sprite()
+    sprite_line = MagicMock()
+    hitbox_line = MagicMock()
+    with (
+        patch(
+            "quick_herbalist.core.animated_sprite.Line",
+            side_effect=[sprite_line, hitbox_line],
+        ) as line_cls,
+        patch("quick_herbalist.core.animated_sprite.Color") as color_cls,
+    ):
+        sprite = AnimatedSprite("test_sprite", list(FRAMES), hitbox=(0, 0, 32, 32))
 
-    assert sprite._debug_rect is line_cls.return_value
-    line_cls.assert_called_once_with(rectangle=(0, 0, 100, 100), width=1.5)
-    sprite.pos = (5, 6)
-    sprite.size = (20, 30)
+    assert sprite._debug_rect is sprite_line
+    assert sprite._debug_hitbox_rect is hitbox_line
+    color_cls.assert_any_call(1, 0.5, 0, 1)
+    color_cls.assert_any_call(1, 0, 0, 1)
+    calls = line_cls.call_args_list
+    assert calls[0].kwargs == {"rectangle": (0, 0, 100, 100), "width": 1.5}
+    assert calls[1].kwargs == {"rectangle": (0, 0, 50, 50), "width": 1.5}
+    sprite.pos = (10, 20)
+    sprite.size = (200, 100)
     sprite.update_rect()
-    assert sprite._debug_rect.rectangle == (5, 6, 20, 30)
+    assert sprite._debug_rect.rectangle == (10, 20, 200, 100)
+    assert sprite._debug_hitbox_rect.rectangle == (10, 20, 100, 50)
 
 
 def test_debug_mode_off_adds_no_bounding_box(clock, monkeypatch):
-    """Without debug mode no red bounding rectangle is created."""
+    """Without debug mode no debug rectangles are created."""
     monkeypatch.setattr(debug, "enabled", False)
-    assert _make_sprite()._debug_rect is None
+    sprite = AnimatedSprite("test_sprite", list(FRAMES), hitbox=(0, 0, 32, 32))
+    assert sprite._debug_rect is None
+    assert sprite._debug_hitbox_rect is None

@@ -250,3 +250,27 @@ def test_animated_sprite_keeps_widget_size_on_frame_reload(dummy_configs):
     sprite._load_frame(0)
     assert sprite.size == (48, 48)
     assert sprite.rect.size == (48, 48)
+
+
+def test_sprite_manager_get_passes_resolved_hitbox_to_sprite(tmp_path):
+    """get() hands the sprite its region-relative hitbox for debug drawing."""
+    yaml_file = tmp_path / "sprites.yaml"
+    atlas_file = tmp_path / "sprites.atlas"
+    yaml_file.write_text(
+        """
+sprites:
+  hero_run:
+    frames:
+      - atlas_id: frame_0
+        duration_ms: 100
+    hitbox: [4, 8, 16, 24]
+""",
+        encoding="utf-8",
+    )
+    atlas_file.write_text(
+        '{"hero.png": {"frame_0": [0, 0, 32, 32]}}',
+        encoding="utf-8",
+    )
+    sm = SpriteManager(str(yaml_file), str(atlas_file))
+
+    assert sm.get("hero_run")._hitbox == (4, 8, 16, 24)
