@@ -19,22 +19,6 @@ levels:
       - type: hill
         sprite: hill_sprite
         interval: 4.0
-  - name: desert
-    background: background_desert_sprite
-    distance: 1200
-    start_speed: 4.0
-    max_speed: 17.0
-    entities:
-      - type: flower
-        sprite: bluebell_sprite
-        interval: 0.9
-      - type: stone
-        sprite: stone_sprite
-        interval: 2.5
-        ramp_to: 0.05
-      - type: spider
-        sprite: spider_sprite
-        interval: 10.0
   - name: ice
     background: background_ice_sprite
     distance: 1400
@@ -52,3 +36,19 @@ levels:
         sprite: rock_sprite
         interval: 2.5
         ramp_to: 0.05
+  - name: desert
+    background: background_desert_sprite
+    distance: 1200
+    start_speed: 4.0
+    max_speed: 17.0
+    entities:
+      - type: flower
+        sprite: bluebell_sprite
+        interval: 0.9
+      - type: stone
+        sprite: stone_sprite
+        interval: 2.5
+        ramp_to: 0.05
+      - type: spider
+        sprite: spider_sprite
+        interval: 10.0

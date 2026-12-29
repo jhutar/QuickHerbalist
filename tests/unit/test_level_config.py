@@ -94,11 +94,11 @@ def test_shipped_levels_yaml_loads():
         / "levels.yaml"
     )
     levels = load_levels(str(path), SPRITE_NAMES)
-    assert [level.name for level in levels] == ["meadow", "desert", "ice"]
+    assert [level.name for level in levels] == ["meadow", "ice", "desert"]
     assert [[entity.type for entity in level.entities] for level in levels] == [
         ["flower", "stone", "hill"],
-        ["flower", "stone", "spider"],
         ["flower", "stone", "rock"],
+        ["flower", "stone", "spider"],
     ]
 
 
