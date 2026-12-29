@@ -101,32 +101,6 @@
       128
     ]
   },
-  "hero-win.png": {
-    "cheer_sprite_0": [
-      0,
-      0,
-      128,
-      128
-    ],
-    "cheer_sprite_1": [
-      128,
-      0,
-      128,
-      128
-    ],
-    "cheer_sprite_2": [
-      256,
-      0,
-      128,
-      128
-    ],
-    "cheer_sprite_3": [
-      384,
-      0,
-      128,
-      128
-    ]
-  },
   "dandelion.png": {
     "dandelion_sprite_0": [
       0,
@@ -223,6 +197,158 @@
       64
     ],
     "spider_sprite_5": [
+      320,
+      0,
+      64,
+      64
+    ]
+  },
+  "hero-block.png": {
+    "hero_block_sprite_0": [
+      0,
+      0,
+      128,
+      128
+    ],
+    "hero_block_sprite_1": [
+      128,
+      0,
+      128,
+      128
+    ],
+    "hero_block_sprite_2": [
+      256,
+      0,
+      128,
+      128
+    ],
+    "hero_block_sprite_3": [
+      384,
+      0,
+      128,
+      128
+    ],
+    "hero_block_sprite_4": [
+      512,
+      0,
+      128,
+      128
+    ],
+    "hero_block_sprite_5": [
+      640,
+      0,
+      128,
+      128
+    ]
+  },
+  "hero-strike.png": {
+    "hero_strike_sprite_0": [
+      0,
+      0,
+      128,
+      128
+    ],
+    "hero_strike_sprite_1": [
+      128,
+      0,
+      128,
+      128
+    ],
+    "hero_strike_sprite_2": [
+      256,
+      0,
+      128,
+      128
+    ],
+    "hero_strike_sprite_3": [
+      384,
+      0,
+      128,
+      128
+    ],
+    "hero_strike_sprite_4": [
+      512,
+      0,
+      128,
+      128
+    ],
+    "hero_strike_sprite_5": [
+      640,
+      0,
+      128,
+      128
+    ]
+  },
+  "spider-block.png": {
+    "spider_block_sprite_0": [
+      0,
+      0,
+      64,
+      64
+    ],
+    "spider_block_sprite_1": [
+      64,
+      0,
+      64,
+      64
+    ],
+    "spider_block_sprite_2": [
+      128,
+      0,
+      64,
+      64
+    ],
+    "spider_block_sprite_3": [
+      192,
+      0,
+      64,
+      64
+    ],
+    "spider_block_sprite_4": [
+      256,
+      0,
+      64,
+      64
+    ],
+    "spider_block_sprite_5": [
+      320,
+      0,
+      64,
+      64
+    ]
+  },
+  "spider-strike.png": {
+    "spider_strike_sprite_0": [
+      0,
+      0,
+      64,
+      64
+    ],
+    "spider_strike_sprite_1": [
+      64,
+      0,
+      64,
+      64
+    ],
+    "spider_strike_sprite_2": [
+      128,
+      0,
+      64,
+      64
+    ],
+    "spider_strike_sprite_3": [
+      192,
+      0,
+      64,
+      64
+    ],
+    "spider_strike_sprite_4": [
+      256,
+      0,
+      64,
+      64
+    ],
+    "spider_strike_sprite_5": [
       320,
       0,
       64,
