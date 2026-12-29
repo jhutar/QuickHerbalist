@@ -22,8 +22,8 @@ levels:
   - name: ice
     background: background_ice_sprite
     distance: 1400
-    start_speed: 5.0
-    max_speed: 18.0
+    start_speed: 5.5
+    max_speed: 27.0
     entities:
       - type: flower
         sprite: violet_sprite
