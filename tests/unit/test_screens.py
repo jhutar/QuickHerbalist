@@ -1313,3 +1313,19 @@ def test_fight_screen_keyboard_routes_to_fight_or_result():
 
     assert handled is True
     assert screen.manager.current == "game_menu"
+
+
+def test_game_won_sprite_keeps_frame_aspect_ratio():
+    """Win-screen harvest icons must not be stretched by the row height."""
+    app = _make_app(next_level=2)
+    sprite = MagicMock()
+    sprite.frames_data = [types.SimpleNamespace(w=64, h=64)]
+    app.sprite_manager.get.return_value = sprite
+
+    screen = GameWonScreen()
+    screen.harvest = {"dandelion_sprite": 5}
+    screen.on_pre_enter()
+
+    assert kivy_boxlayout_module.BoxLayout.call_args.kwargs["height"] == 64
+    assert sprite.size_hint == (None, None)
+    assert sprite.size == (64, 64)

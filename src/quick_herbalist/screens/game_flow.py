@@ -234,10 +234,11 @@ class GameWonScreen(KeyboardScreen):
         box = self.ids.harvest_box
         box.clear_widgets()
         for sprite_name, count in self.harvest.items():
-            row = BoxLayout(size_hint_y=0, spacing=10)
+            row = BoxLayout(size_hint_y=None, height=64, spacing=10)
             sprite = app.sprite_manager.get(sprite_name)
-            sprite.size_hint = (None, 1)
-            sprite.size = (64, 64)
+            sprite.size_hint = (None, None)
+            frame = sprite.frames_data[0]
+            sprite.size = (64 * frame.w / frame.h, 64)
             row.add_widget(sprite)
             row.add_widget(
                 Label(text=f"{_(sprite_name)}: {count}", font_size=28, color=(1, 1, 1, 1))
