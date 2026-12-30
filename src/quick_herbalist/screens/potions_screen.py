@@ -13,6 +13,11 @@ from quick_herbalist.localization import _
 from quick_herbalist.potions import match_recipe
 from quick_herbalist.profiles import ProfileError
 from quick_herbalist.screens.base import KeyboardScreen, load_screen_kv
+from quick_herbalist.screens.potions_hint import (
+    clear_potions_hint,
+    handle_potions_hint_key,
+    show_potions_hint_if_due,
+)
 from quick_herbalist.screens.widgets import Draggable
 
 logger = logging.getLogger(__name__)
@@ -33,11 +38,18 @@ class CauldronSlot(FloatLayout):
         self.sprite_name = sprite_name
         self.opacity = 1
         self.clear_widgets()
-        sprite_widget.size = (60, 60)
-        sprite_widget.pos_hint = {"center_x": 0.42, "center_y": 0.55}
+        sprite_widget.size_hint = (None, None)
+        sprite_widget.size = (50, 50)
+        sprite_widget.pos_hint = {"center_x": 0.4, "center_y": 0.58}
         self.add_widget(sprite_widget)
-        badge = Label(text=str(count), font_size=20, color=(1, 1, 0, 1))
-        badge.pos_hint = {"x": 0.65, "y": 0}
+        badge = Label(
+            text=str(count),
+            font_size=18,
+            color=(1, 1, 0, 1),
+            size_hint=(None, None),
+            size=(24, 24),
+        )
+        badge.pos_hint = {"x": 0.68, "y": 0.02}
         self.add_widget(badge)
 
     def clear_slot(self):
@@ -58,6 +70,24 @@ class CauldronSlot(FloatLayout):
 
 class PotionsScreen(KeyboardScreen):
     """Screen for brewing potions from flowers and preparing the run loadout."""
+
+    potions_hint_box = None
+
+    def on_enter(self):
+        """Request keyboard and show the first-time potions hint when due."""
+        super().on_enter()
+        show_potions_hint_if_due(self, App.get_running_app())
+
+    def on_leave(self):
+        """Remove any open potions hint and release the keyboard."""
+        clear_potions_hint(self)
+        super().on_leave()
+
+    def _on_keyboard_down(self, keyboard, keycode, text, modifiers):
+        """Close or swallow keys while the potions hint is shown."""
+        if handle_potions_hint_key(self, keycode[1]):
+            return True
+        return super()._on_keyboard_down(keyboard, keycode, text, modifiers)
 
     def on_pre_enter(self):
         """Rebuild all brewing UI from the active profile state."""
@@ -129,14 +159,21 @@ class PotionsScreen(KeyboardScreen):
                     sprite_name,
                 )
                 continue
-            chip = Draggable(size=(90, 110))
+            chip = Draggable(size=(90, 88))
             chip.size_hint = (None, 1)
             sprite = app.sprite_manager.get(sprite_name)
-            sprite.size = (56, 56)
+            sprite.size_hint = (None, None)
+            sprite.size = (44, 44)
             sprite.pos_hint = {"center_x": 0.5, "top": 1.0}
-            label = Label(text=f"{_(sprite_name)} ({count}x)", font_size=15, color=(1, 1, 1, 1))
+            label = Label(
+                text=f"{_(sprite_name)} ({count}x)",
+                font_size=14,
+                color=(1, 1, 1, 1),
+                size_hint=(None, None),
+                size=(86, 42),
+            )
             label.wrap = True
-            label.text_size = (86, 40)
+            label.text_size = (86, 42)
             label.halign = "center"
             label.valign = "top"
             label.pos_hint = {"x": 0.02, "y": 0.0}
@@ -163,7 +200,7 @@ class PotionsScreen(KeyboardScreen):
                 )
                 continue
             slot = CauldronSlot(
-                size=(95, 95),
+                size=(90, 90),
                 remove_handler=self._on_cauldron_ingredient_removed,
             )
             slot.size_hint = (None, None)
@@ -180,17 +217,22 @@ class PotionsScreen(KeyboardScreen):
             count = app.profile_manager.get_potion_count(potion_id)
             if count <= 0:
                 continue
-            chip = Draggable(size=(160, 110))
+            chip = Draggable(size=(160, 88))
             chip.size_hint = (None, 1)
-            icon = Image(source=get_asset_path("star.png"))
-            icon.size = (40, 40)
-            icon.pos_hint = {"x": 0.05, "center_y": 0.5}
+            icon = Image(source=get_asset_path("star.png"), size_hint=(None, None), size=(36, 36))
+            icon.pos_hint = {"x": 0.04, "center_y": 0.5}
             label = Label(
-                text=f"{_(potion_id + '_name')} ({count}x)", font_size=16, color=(1, 1, 1, 1)
+                text=f"{_(potion_id + '_name')} ({count}x)",
+                font_size=14,
+                color=(1, 1, 1, 1),
+                size_hint=(None, None),
+                size=(105, 76),
             )
             label.wrap = True
-            label.text_size = (105, 60)
-            label.pos_hint = {"x": 0.28, "center_y": 0.5}
+            label.text_size = (105, 76)
+            label.halign = "left"
+            label.valign = "middle"
+            label.pos_hint = {"x": 0.30, "center_y": 0.5}
             chip.add_widget(icon)
             chip.add_widget(label)
             chip.drop_target = self.ids.run_slot_box
@@ -211,8 +253,11 @@ class PotionsScreen(KeyboardScreen):
         self._slot_buttons = []
         for index, potion_id in enumerate(app.profile_manager.get_run_loadout()):
             text = _(potion_id + "_name") if potion_id else str(index + 1)
-            btn = Button(text=text, font_size=16)
-            btn.bind(on_release=lambda _btn, touch=None, i=index: self._on_run_slot_clicked(i))
+            btn = Button(text=text, font_size=14)
+            btn.bind(
+                on_release=lambda _btn, touch=None, i=index: self._on_run_slot_clicked(i),
+                size=lambda b, size: setattr(b, "text_size", (size[0] - 6, size[1] - 6)),
+            )
             box.add_widget(btn)
             self._slot_buttons.append(btn)
 

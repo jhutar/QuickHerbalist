@@ -32,10 +32,22 @@ msgstr ""
 msgid "Brewed: "
 msgstr ""
 
+msgid "Brewing Potions"
+msgstr ""
+
+msgid "Browse recipes with the arrows."
+msgstr ""
+
 msgid "Cauldron is empty"
 msgstr ""
 
 msgid "Character already exists."
+msgstr ""
+
+msgid "Click an ingredient in the cauldron to remove it."
+msgstr ""
+
+msgid "Click or drag flowers into the cauldron."
 msgstr ""
 
 msgid "Collected: "
@@ -62,6 +74,9 @@ msgstr ""
 msgid "Drag onto cauldron to mix"
 msgstr ""
 
+msgid "Drag the spoon onto the cauldron to brew."
+msgstr ""
+
 msgid "Duration: "
 msgstr ""
 
@@ -69,6 +84,9 @@ msgid "Enemy"
 msgstr ""
 
 msgid "Enter Character Name"
+msgstr ""
+
+msgid "Equip up to 3 potions in the bottom slots for your run."
 msgstr ""
 
 msgid "Fight"

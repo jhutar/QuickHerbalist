@@ -84,6 +84,22 @@ def fight_hint_text():
     )
 
 
+def potions_hint_text():
+    """Return the localized (title, description) pair for the first-time potions hint."""
+    return (
+        _("Brewing Potions"),
+        "\n".join(
+            (
+                _("Browse recipes with the arrows."),
+                _("Click or drag flowers into the cauldron."),
+                _("Click an ingredient in the cauldron to remove it."),
+                _("Drag the spoon onto the cauldron to brew."),
+                _("Equip up to 3 potions in the bottom slots for your run."),
+            )
+        ),
+    )
+
+
 class HintBox(Widget):
     """Centered tutorial popup for one entity, shown while the run is paused.
 
@@ -94,55 +110,73 @@ class HintBox(Widget):
     while open so no game input gets through.
     """
 
-    def __init__(self, sprite_manager, sprite_name, title, description, on_close, **kwargs):
+    def __init__(
+        self,
+        sprite_manager,
+        sprite_name,
+        title,
+        description,
+        on_close,
+        box_w=BOX_W,
+        box_h=BOX_H,
+        image_size=IMAGE_SIZE,
+        title_font=_TITLE_FONT,
+        desc_font=_DESC_FONT,
+        desc_valign="bottom",
+        **kwargs,
+    ):
         """Build the box for one entity; on_close fires once when it is dismissed."""
         super().__init__(**kwargs)
         self.size = (SCREEN_W, SCREEN_H)  # full screen: catches all input
         self.pos = (0, 0)
         self._on_close = on_close
-        self.box_rect = (BOX_X, BOX_Y, BOX_W, BOX_H)
+        box_x = (SCREEN_W - box_w) / 2
+        box_y = (SCREEN_H - box_h) / 2
+        self.box_rect = (box_x, box_y, box_w, box_h)
         self.close_rect = (
-            BOX_X + BOX_W - CLOSE_BTN_SIZE - 10,
-            BOX_Y + BOX_H - CLOSE_BTN_SIZE - 10,
+            box_x + box_w - CLOSE_BTN_SIZE - 10,
+            box_y + box_h - CLOSE_BTN_SIZE - 10,
             CLOSE_BTN_SIZE,
             CLOSE_BTN_SIZE,
         )
         # Solid background behind the box for text readability.
-        self.bg_rect = (BOX_X, BOX_Y, BOX_W, BOX_H)
+        self.bg_rect = self.box_rect
         with self.canvas:
             Color(*_BG)
             Rectangle(pos=self.bg_rect[:2], size=self.bg_rect[2:4])
 
         self.image = sprite_manager.get(sprite_name)
-        self.image.pos = (BOX_X + 20, BOX_Y + (BOX_H - IMAGE_SIZE) / 2)
-        self.image.size = (IMAGE_SIZE, IMAGE_SIZE)
+        self.image.pos = (box_x + 20, box_y + (box_h - image_size) / 2)
+        self.image.size = (image_size, image_size)
         self.add_widget(self.image)
 
-        title_size = (BOX_W - IMAGE_SIZE - 60, 60)
+        text_x = box_x + image_size + 40
+        text_width = box_w - image_size - 60
+        title_size = (text_width, 60)
         self.add_widget(
             Label(
                 text=title,
-                font_size=_TITLE_FONT,
+                font_size=title_font,
                 color=_WHITE,
                 halign="right",
                 valign="bottom",
                 size=title_size,
                 text_size=title_size,
-                pos=(BOX_X + IMAGE_SIZE + 40, BOX_Y + BOX_H - 70),
+                pos=(text_x, box_y + box_h - 70),
             )
         )
-        desc_size = (BOX_W - IMAGE_SIZE - 60, 110)
+        desc_size = (text_width, box_h - 100)
         self.add_widget(
             Label(
                 text=description,
-                font_size=_DESC_FONT,
+                font_size=desc_font,
                 color=_WHITE,
                 halign="right",
-                valign="bottom",
+                valign=desc_valign,
                 wrap=True,
                 size=desc_size,
                 text_size=desc_size,
-                pos=(BOX_X + IMAGE_SIZE + 40, BOX_Y + 10),
+                pos=(text_x, box_y + 10),
             )
         )
         self.add_widget(

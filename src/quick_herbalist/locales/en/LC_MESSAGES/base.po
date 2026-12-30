@@ -244,3 +244,21 @@ msgstr "potion_magnetism_description"
 
 msgid "potion_magnetism_name"
 msgstr "potion_magnetism_name"
+
+msgid "Brewing Potions"
+msgstr "Brewing Potions"
+
+msgid "Browse recipes with the arrows."
+msgstr "Browse recipes with the arrows."
+
+msgid "Click an ingredient in the cauldron to remove it."
+msgstr "Click an ingredient in the cauldron to remove it."
+
+msgid "Click or drag flowers into the cauldron."
+msgstr "Click or drag flowers into the cauldron."
+
+msgid "Drag the spoon onto the cauldron to brew."
+msgstr "Drag the spoon onto the cauldron to brew."
+
+msgid "Equip up to 3 potions in the bottom slots for your run."
+msgstr "Equip up to 3 potions in the bottom slots for your run."

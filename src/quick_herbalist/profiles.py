@@ -141,6 +141,7 @@ class ProfileManager:
             char.setdefault("seen_entities", [])
             char.setdefault("show_hints", True)
             char.setdefault("seen_fight_hint", False)
+            char.setdefault("seen_potions_hint", False)
             char["fight"] = normalize_fight_stats(char.get("fight"))
             loadout = char.get("run_loadout")
             if not isinstance(loadout, list):
@@ -196,6 +197,7 @@ class ProfileManager:
             "seen_entities": [],
             "show_hints": bool(show_hints),
             "seen_fight_hint": False,
+            "seen_potions_hint": False,
             "fight": default_fight_stats(),
         }
 
@@ -252,6 +254,26 @@ class ProfileManager:
             return
         if not char.get("seen_fight_hint", False):
             char["seen_fight_hint"] = True
+            self.save_config()
+
+    def should_show_potions_hint(self):
+        """Return whether hints are enabled and the potions hint was not seen yet."""
+        return self.hints_enabled() and not self.potions_hint_seen()
+
+    def potions_hint_seen(self):
+        """Return whether the active character has already seen the potions hint."""
+        char = self.active_character
+        if char is None:
+            return False
+        return bool(char.get("seen_potions_hint", False))
+
+    def mark_potions_hint_seen(self):
+        """Record that the active character was shown the potions hint."""
+        char = self.active_character
+        if char is None:
+            return
+        if not char.get("seen_potions_hint", False):
+            char["seen_potions_hint"] = True
             self.save_config()
 
     def get_fight_stats(self):

@@ -93,6 +93,7 @@ from quick_herbalist.game.hints import (  # noqa: E402
     HintBox,
     fight_hint_text,
     hint_text,
+    potions_hint_text,
 )
 from quick_herbalist.game.hud import GameHud  # noqa: E402
 from quick_herbalist.potions import Recipe  # noqa: E402
@@ -357,6 +358,27 @@ def test_fight_hint_text_is_short_and_localized_at_call_time():
         localization._catalog = original_catalog
     assert cs_title == "Souboj"
     assert "Poraz nepřítele." in cs_description
+
+
+def test_potions_hint_text_lists_brewing_steps_and_localizes():
+    """First-time potions hint explains brewing, removal, and run slots."""
+    from quick_herbalist import localization
+
+    title, description = potions_hint_text()
+    assert title == "Brewing Potions"
+    assert len(description.splitlines()) == 5
+    assert "spoon" in description
+    assert "remove" in description
+    assert "3 potions" in description
+
+    original_catalog = localization._catalog
+    try:
+        localization.initialize_locale("cs")
+        cs_title, cs_description = potions_hint_text()
+    finally:
+        localization._catalog = original_catalog
+    assert cs_title == "Vaření lektvarů"
+    assert cs_description != description
 
 
 def test_hint_box_has_solid_background():

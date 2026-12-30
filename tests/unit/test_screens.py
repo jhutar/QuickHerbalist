@@ -720,6 +720,63 @@ def test_potions_screen_spoon_uses_spoon_image():
     assert screen.ids.spoon.drag_image_source == get_asset_path("spoon.png")
 
 
+def test_potions_screen_first_entry_shows_and_marks_hint():
+    """First potions entry shows the hint and remembers it in the profile."""
+    app = _setup_potions_app([_recipe()])
+    app.profile_manager.should_show_potions_hint.return_value = True
+    screen = PotionsScreen()
+
+    screen.on_enter()
+
+    assert screen.potions_hint_box is not None
+    assert screen.potions_hint_box in screen.widgets
+    app.profile_manager.mark_potions_hint_seen.assert_called_once_with()
+    assert screen._on_keyboard_down(None, (113, "q"), "q", ()) is True
+    assert screen.potions_hint_box is not None
+    assert screen._on_keyboard_down(None, (27, "escape"), "", ()) is True
+    assert screen.potions_hint_box is None
+
+
+def test_potions_screen_skips_hint_when_already_seen():
+    """The potions screen adds no hint when the profile says it was seen."""
+    app = _setup_potions_app([_recipe()])
+    app.profile_manager.should_show_potions_hint.return_value = False
+    screen = PotionsScreen()
+
+    screen.on_enter()
+
+    assert screen.potions_hint_box is None
+    app.profile_manager.mark_potions_hint_seen.assert_not_called()
+
+
+def test_potions_screen_leave_clears_open_hint():
+    """Leaving the potions screen removes an open hint overlay."""
+    app = _setup_potions_app([_recipe()])
+    app.profile_manager.should_show_potions_hint.return_value = True
+    screen = PotionsScreen()
+    screen.on_enter()
+
+    screen.on_leave()
+
+    assert screen.potions_hint_box is None
+
+
+def test_potions_screen_cauldron_slot_touch_returns_ingredient():
+    """Tapping a rendered cauldron slot moves one ingredient back to inventory."""
+    app = _setup_potions_app([_recipe()], cauldron={"dandelion_sprite": 1})
+    screen = PotionsScreen()
+    screen.on_pre_enter()
+
+    slot = screen.ids.cauldron_grid.add_widget.call_args.args[0]
+    slot.collide_point = lambda x, y: True
+    touch = MagicMock()
+    touch.pos = (5, 5)
+    assert slot.on_touch_up(touch) is True
+    app.profile_manager.move_cauldron_ingredient_to_inventory.assert_called_once_with(
+        "dandelion_sprite"
+    )
+
+
 def test_game_screen_esc_routes_to_hint_not_quit():
     """While a hint box is open, Esc goes to the game view, not the quit screen."""
     from quick_herbalist.screens.game_flow import GameScreen
