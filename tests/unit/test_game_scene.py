@@ -84,6 +84,7 @@ from quick_herbalist.core.level_config import LevelDefinition  # noqa: E402
 from quick_herbalist.game import (  # noqa: E402
     SCREEN_W,
     Background,
+    CrackingLand,
     GameView,
     Player,
 )
@@ -265,6 +266,23 @@ def test_game_view_syncs_entity_widgets_by_stable_id():
 
     view.update(1.0 / 60)
     assert view._entity_widgets[flower.id].pos == flower.pos
+
+
+def test_cracking_land_renders_above_background_below_everything_else():
+    """Cracking land sits directly above background and behind hero, HUD, entities."""
+    manager = _make_unique_sprite_manager()
+    run = _make_run()
+    flower = _add_entity(run, Flower, "lvl_flower", 120, 100, entity_id=1)
+    view = _make_game_view(run, manager)
+
+    view.update(0.0)
+
+    flower_widget = view._entity_widgets[flower.id]
+    assert view.cracking in view.children
+    assert view.children.index(view.cracking) < view.children.index(view.background)
+    assert view.children.index(view.hero) < view.children.index(view.cracking)
+    assert view.children.index(view.hud) < view.children.index(view.cracking)
+    assert view.children.index(flower_widget) < view.children.index(view.cracking)
 
 
 def test_hill_spawns_behind_hero_other_entities_in_front():
@@ -790,6 +808,20 @@ def test_play_cheer_detaches_outgoing_hero_sprite():
     player = Player(manager)
     player.play_cheer()
     assert hero not in player.children
+
+
+def test_cracking_land_builds_tile_column_on_left_edge():
+    """Cracking land fills screen height with 64x64 animated tiles at x=0."""
+    manager = _make_unique_sprite_manager()
+
+    land = CrackingLand(manager)
+
+    assert len(land.tiles) == 10
+    for row, tile in enumerate(land.tiles):
+        assert tile.pos == (0, row * 64)
+        assert tile.size == (64, 64)
+        assert tile in land.children
+    assert [call.args[0] for call in manager.get.call_args_list] == ["cracking_sprite"] * 10
 
 
 def test_background_uses_tile_texture_without_attaching_sprite():

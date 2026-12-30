@@ -221,6 +221,23 @@ def test_cheer_sprite_uses_dedicated_art_not_hero_frames():
     assert all(not atlas_id.startswith("hero_frame_") for atlas_id in cheer_ids)
 
 
+def test_cracking_sprite_uses_four_64px_frames():
+    """Cracking land sprite maps all four 64x64 frames of cracking.png."""
+    from quick_herbalist.core.sprite_config import SpriteConfig
+
+    config = SpriteConfig()
+    frames = config.resolve_frames("cracking_sprite")
+    assert len(frames) == 4
+    assert {frame.image for frame in frames} == {"cracking.png"}
+    assert all(frame.w == 64 and frame.h == 64 for frame in frames)
+    assert [frame.atlas_id for frame in frames] == [
+        "cracking_sprite_0",
+        "cracking_sprite_1",
+        "cracking_sprite_2",
+        "cracking_sprite_3",
+    ]
+
+
 def test_atlas_images_carry_alpha_channel():
     """Every atlas image must be RGBA: palette-mode PNGs render opaque in Kivy.
 

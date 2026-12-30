@@ -53,6 +53,25 @@ class Background(Widget):
             tile["rect"].pos = (tile["pos"][0], tile["pos"][1])
 
 
+class CrackingLand(Widget):
+    """Vertical column of cracking-land tiles on the left screen edge."""
+
+    TILE_SIZE = 64
+
+    def __init__(self, sprite_manager, **kwargs):
+        """Fill a 64px-wide column from screen bottom to top with cracking tiles."""
+        super().__init__(**kwargs)
+        self.size = (self.TILE_SIZE, SCREEN_H)
+        self.tiles = []
+        row_count = (SCREEN_H + self.TILE_SIZE - 1) // self.TILE_SIZE
+        for row in range(row_count):
+            tile = sprite_manager.get("cracking_sprite")
+            tile.pos = (0, row * self.TILE_SIZE)
+            tile.size = (self.TILE_SIZE, self.TILE_SIZE)
+            self.add_widget(tile)
+            self.tiles.append(tile)
+
+
 class Player(Widget):
     """Visual hero widget: position sync plus collect/cheer sprite swaps."""
 

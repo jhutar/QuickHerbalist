@@ -7,7 +7,7 @@ from kivy.uix.widget import Widget
 
 from quick_herbalist.game.hints import HINT_CLOSE_KEYS, HintBox, hint_text
 from quick_herbalist.game.hud import GameHud
-from quick_herbalist.game.widgets import Background, Player
+from quick_herbalist.game.widgets import Background, CrackingLand, Player
 from quick_herbalist.localization import _
 
 
@@ -36,6 +36,9 @@ class GameView(Widget):
 
         self.background = Background(self.sprite_manager, run.level.background)
         self.add_widget(self.background)
+
+        self.cracking = CrackingLand(self.sprite_manager)
+        self.add_widget(self.cracking)
 
         self.hero = Player(self.sprite_manager)
         self.add_widget(self.hero)

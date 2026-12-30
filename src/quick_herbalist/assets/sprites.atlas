@@ -101,6 +101,32 @@
       128
     ]
   },
+  "cracking.png": {
+    "cracking_sprite_0": [
+      0,
+      0,
+      64,
+      64
+    ],
+    "cracking_sprite_1": [
+      64,
+      0,
+      64,
+      64
+    ],
+    "cracking_sprite_2": [
+      128,
+      0,
+      64,
+      64
+    ],
+    "cracking_sprite_3": [
+      192,
+      0,
+      64,
+      64
+    ]
+  },
   "dandelion.png": {
     "dandelion_sprite_0": [
       0,
