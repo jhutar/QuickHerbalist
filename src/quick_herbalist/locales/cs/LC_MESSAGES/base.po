@@ -236,6 +236,9 @@ msgstr "Zvonkovka"
 msgid "dandelion_sprite"
 msgstr "Pampeliška"
 
+msgid "violet_sprite"
+msgstr "Violka"
+
 msgid "potion_magnetism_description"
 msgstr "Automaticky táhne květy ve vzdálenosti až X pixelů směrem k tobě"
 

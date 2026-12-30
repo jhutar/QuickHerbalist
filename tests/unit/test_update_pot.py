@@ -61,6 +61,7 @@ def test_pot_contains_known_screen_msgids(update_pot, tmp_path):
         "potion_magnetism_description",
         "dandelion_sprite",
         "bluebell_sprite",
+        "violet_sprite",
     }
     assert expected <= msgids
 

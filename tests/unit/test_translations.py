@@ -89,6 +89,24 @@ def test_sprite_names_have_human_readable_display_names():
     assert not leaked, f"en: sprite msgids copied verbatim as msgstr: {leaked}"
 
 
+def test_all_level_flower_sprites_have_display_names():
+    """Every flower sprite used in levels must translate to a display name, not its key."""
+    import yaml
+
+    levels_path = LOCALES.parent / "assets" / "levels.yaml"
+    levels = yaml.safe_load(levels_path.read_text(encoding="utf-8"))["levels"]
+    flower_sprites = {
+        entity["sprite"]
+        for level in levels
+        for entity in level["entities"]
+        if entity["type"] == "flower"
+    }
+    for lang in LANGS:
+        catalog = parse_po(LOCALES / lang / "LC_MESSAGES" / "base.po")
+        missing = sorted(flower_sprites - set(catalog))
+        assert not missing, f"{lang}: missing flower translations {missing}"
+
+
 def test_compiled_mo_files_cover_all_msgids():
     """Each compiled base.mo resolves every pot msgid to a non-empty string."""
     for lang in LANGS:

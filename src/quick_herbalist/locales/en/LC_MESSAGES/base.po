@@ -236,6 +236,9 @@ msgstr "Bluebell"
 msgid "dandelion_sprite"
 msgstr "Dandelion"
 
+msgid "violet_sprite"
+msgstr "Violet"
+
 msgid "potion_magnetism_description"
 msgstr "potion_magnetism_description"
 

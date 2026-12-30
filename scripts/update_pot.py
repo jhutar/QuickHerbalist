@@ -3,6 +3,7 @@
 Sources:
 - static _("...") calls in src/quick_herbalist/*.py, screens/*.py, game/*.py
 - name_key, description_key and ingredient keys in assets/recipes.yaml
+- flower sprite names in assets/levels.yaml (shown on win/potion screens)
 
 tools/sprite_editor/ is never scanned, and logging/terminal strings stay out
 because they are plain literals not passed to _(). Output is deterministic:
@@ -19,6 +20,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 PKG_DIR = REPO_ROOT / "src" / "quick_herbalist"
 DEFAULT_POT = PKG_DIR / "locales" / "base.pot"
 RECIPES_YAML = PKG_DIR / "assets" / "recipes.yaml"
+LEVELS_YAML = PKG_DIR / "assets" / "levels.yaml"
 
 POT_HEADER = (
     "# Quick Herbalist translations\n"
@@ -72,6 +74,17 @@ def recipe_msgids():
     return msgids
 
 
+def level_flower_msgids():
+    """Return gettext msgids for flower sprites referenced by levels.yaml."""
+    data = yaml.safe_load(LEVELS_YAML.read_text(encoding="utf-8"))
+    msgids = []
+    for level in data["levels"]:
+        for entity in level["entities"]:
+            if entity["type"] == "flower":
+                msgids.append(entity["sprite"])
+    return msgids
+
+
 def _escape(msgid):
     """Escape a msgid for .pot output (backslash and double quote)."""
     return msgid.replace("\\", "\\\\").replace('"', '\\"')
@@ -94,6 +107,7 @@ def main(argv=None):
     for path in python_source_files():
         msgids.extend(extract_python_msgids(path))
     msgids.extend(recipe_msgids())
+    msgids.extend(level_flower_msgids())
     output = Path(argv[0]) if argv else DEFAULT_POT
     output.write_text(build_pot_content(msgids), encoding="utf-8")
     print(f"Wrote {len(set(msgids))} msgids to {output}")

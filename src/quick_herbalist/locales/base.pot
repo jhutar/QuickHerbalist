@@ -241,3 +241,6 @@ msgstr ""
 
 msgid "potion_magnetism_name"
 msgstr ""
+
+msgid "violet_sprite"
+msgstr ""
