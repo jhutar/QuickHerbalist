@@ -1,15 +1,17 @@
 """Load and validate user-authored level definitions (levels.yaml).
 
 Pure Python, no Kivy imports, so the schema and lookup logic are
-testable headless. Fail fast: any schema violation, duplicate name, or
-unknown sprite name produces a LevelConfigError listing every problem
-found, never a partial load.
+testable headless. Fail fast: any schema violation, duplicate name,
+unknown sprite name, or unknown entity type produces a LevelConfigError
+listing every problem found, never a partial load.
 """
 
 import logging
 from dataclasses import dataclass
 
 import yaml
+
+from quick_herbalist.run import ENTITY_REGISTRY
 
 logger = logging.getLogger(__name__)
 
@@ -91,8 +93,11 @@ def _validate_entity(item, index, label, sprite_names, errors):
     unknown = set(item) - _ENTITY_KEYS
     if unknown:
         errors.append(f"{item_label}: unknown key(s): {sorted(unknown)}")
-    if not isinstance(item.get("type"), str) or not item.get("type"):
+    entity_type = item.get("type")
+    if not isinstance(entity_type, str) or not entity_type:
         errors.append(f"{item_label}: 'type' must be a non-empty string")
+    elif entity_type not in ENTITY_REGISTRY:
+        errors.append(f"{item_label}: unknown entity type '{entity_type}'")
     _check_sprite(item, "sprite", item_label, sprite_names, errors)
     _check_number(item, "interval", item_label, errors)
     if "ramp_to" in item and not _positive_number(item["ramp_to"]):

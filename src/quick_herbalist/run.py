@@ -290,14 +290,41 @@ class Hill(RunEntity):
         return self.SPEED_FACTOR
 
 
-# Entity type names usable in levels.yaml -> RunEntity class.
-ENTITY_TYPES: dict[str, type[RunEntity]] = {
-    "flower": Flower,
-    "stone": Stone,
-    "rock": Rock,
-    "spider": Spider,
-    "hill": Hill,
+@dataclass(frozen=True)
+class EntityType:
+    """One registered entity kind: type name, RunEntity class and hint content key."""
+
+    name: str
+    entity_cls: type[RunEntity]
+    hint_key: str
+
+
+# Single source of truth for entity types usable in levels.yaml.
+ENTITY_REGISTRY: dict[str, EntityType] = {
+    entry.name: entry
+    for entry in (
+        EntityType("flower", Flower, "entity_hint_flower"),
+        EntityType("stone", Stone, "entity_hint_stone"),
+        EntityType("rock", Rock, "entity_hint_rock"),
+        EntityType("spider", Spider, "entity_hint_spider"),
+        EntityType("hill", Hill, "entity_hint_hill"),
+    )
 }
+
+# Backwards-compatible view: type name -> RunEntity class.
+ENTITY_TYPES: dict[str, type[RunEntity]] = {
+    name: entry.entity_cls for name, entry in ENTITY_REGISTRY.items()
+}
+
+
+def get_entity_type(type_name: str) -> EntityType:
+    """Return the registry entry for type_name; raise ValueError when unknown."""
+    entry = ENTITY_REGISTRY.get(type_name)
+    if entry is None:
+        raise ValueError(
+            f"unknown entity type '{type_name}'; registered types: {sorted(ENTITY_REGISTRY)}"
+        )
+    return entry
 
 
 class RunEffect:
@@ -479,16 +506,11 @@ class Run:
         """Resolve level entity definitions into spawn specs with initial delays."""
         specs = []
         for definition in self.level.entities:
-            entity_cls = ENTITY_TYPES.get(definition.type)
-            if entity_cls is None:
-                raise ValueError(
-                    f"unknown entity type '{definition.type}' in level '{self.level.name}'; "
-                    f"registered types: {sorted(ENTITY_TYPES)}"
-                )
+            entity_type = get_entity_type(definition.type)
             pacer = SpawnPacer(definition.interval, definition.ramp_to)
             specs.append(
                 EntitySpec(
-                    entity_cls=entity_cls,
+                    entity_cls=entity_type.entity_cls,
                     sprite=definition.sprite,
                     pacer=pacer,
                     geometry=self._geometry_for(definition.sprite),

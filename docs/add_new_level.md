@@ -42,8 +42,9 @@ every problem at once).
 - `entities` — non-empty list of what spawns in the level, one item per
   entity type instance:
   - `type` — entity kind, must be a registered name
-    (`ENTITY_TYPES` in `src/quick_herbalist/game/entities.py`:
-    currently `flower`, `stone`).
+    (`ENTITY_REGISTRY` in `src/quick_herbalist/run.py`: currently
+    `flower`, `stone`, `rock`, `spider`, `hill`). Unknown types fail at
+    load, before the game starts.
   - `sprite` — sprite name to render.
   - `interval` — spawn interval in seconds.
   - `ramp_to` (optional) — floor the interval ramps down to: each spawn
@@ -81,11 +82,13 @@ per-level sizing is not supported.
 
 ## Adding a new entity type
 
-The scene is generic over entity types; behavior lives in one class per
-type. A new type (bigger rocks, chasing spiders, slowing hills, ...) is:
+Behavior lives in one `RunEntity` subclass per type in
+`src/quick_herbalist/run.py`. A new type (bigger rocks, chasing spiders,
+slowing hills, ...) is:
 
-1. A `GameEntity` subclass in `src/quick_herbalist/game/entities.py`
-   overriding only what it needs:
+1. A `RunEntity` subclass in `src/quick_herbalist/run.py` overriding only
+   what it needs:
+   - `TYPE` — entity type name, matching its `ENTITY_REGISTRY` key.
    - `SIZE` — render size (bigger rocks: just a larger `SIZE`, e.g. a
      `Rock(Stone)` with `SIZE = (96, 128)`).
    - `SPAWN_X_MIN` / `SPAWN_X_MAX` — horizontal spawn window past the right
@@ -93,18 +96,22 @@ type. A new type (bigger rocks, chasing spiders, slowing hills, ...) is:
      override it to return `0`).
    - `move(frame)` — per-frame motion (default: scroll left with the
      world; a spider scrolls and steers toward `frame.hero`).
-   - `on_enter(frame)` — one-shot reaction when the hero starts
-     overlapping it (collect: `frame.rules.on_collected(self.sprite_name)`
-     + `self.done = True`; damage: `frame.rules.on_damaged()` +
-     `self.done = True`).
+   - `on_enter(run, frame, events)` — one-shot reaction when the hero starts
+     overlapping it (collect: `run.record_collect(self.sprite_name)` +
+     `self.done = True`; damage: `run.damage()` +
+     `events.damaged = True` + `self.done = True`).
    - `hero_speed_factor()` — hero movement multiplier while overlapping
      (a hill returns e.g. `0.5`).
    - `MAGNETIC = True` — pulled by the magnetism potion (flowers set it).
-2. One entry in `ENTITY_TYPES` mapping its `type` name to the class.
-3. A test in `tests/unit/test_game_scene.py` proving the behavior via a
-   subclass (see `test_chasing_entity_follows_hero_and_damages` and
-   `test_slowing_entity_halves_hero_step_while_overlapping`).
-4. Entity instances in `levels.yaml` (above) — only levels that list the
+   - `FIGHTABLE = True` — touching it starts a fight (spiders set it).
+2. One entry in `ENTITY_REGISTRY` in `src/quick_herbalist/run.py` mapping
+   its `type` name to the class and a hint content key.
+3. Hint title and description for that content key in
+   `src/quick_herbalist/game/hints.py`.
+4. A test in `tests/unit/test_run.py` proving the behavior via a subclass
+   (see `test_spider_chases_hero_vertically` and
+   `test_hill_halves_hero_step_and_survives_overlap`).
+5. Entity instances in `levels.yaml` (above) — only levels that list the
    type spawn it.
 
 The scene (`game/scene.py`) spawns, moves, overlap-checks, and culls every

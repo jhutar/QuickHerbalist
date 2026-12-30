@@ -11,38 +11,39 @@ from kivy.uix.widget import Widget
 
 from quick_herbalist.game.widgets import SCREEN_H, SCREEN_W
 from quick_herbalist.localization import _
+from quick_herbalist.run import get_entity_type
 
 # Keys that dismiss an open hint box (Kivy key names, see kivy.core.window
 # keycodes: Esc is 'escape', Space is 'spacebar').
 HINT_CLOSE_KEYS = ("escape", "enter", "spacebar")
 
 
-def _entity_hints():
-    """Return entity hints translated in the active locale."""
+def _entity_hint_content():
+    """Return entity hint content keyed by the registry's hint key."""
     return {
-        "flower": (
+        "entity_hint_flower": (
             _("Flower"),
             _("Flowers are collectible. Run through them to add them to your harvest."),
         ),
-        "stone": (
+        "entity_hint_stone": (
             _("Stone"),
             _(
                 "Stones are obstacles you need to avoid. "
                 "If you run into them, your mission is over."
             ),
         ),
-        "rock": (
+        "entity_hint_rock": (
             _("Rock"),
             _(
                 "Rocks are huge obstacles you cannot pass. "
                 "If you run into them, your mission is over."
             ),
         ),
-        "spider": (
+        "entity_hint_spider": (
             _("Spider"),
             _("Spiders crawl toward you. Touching one starts a fight."),
         ),
-        "hill": (
+        "entity_hint_hill": (
             _("Hill"),
             _("Hills are safe, but they slow you down while you run through them."),
         ),
@@ -66,7 +67,8 @@ _BG = (0.1, 0.1, 0.1, 1.0)
 
 def hint_text(entity_type):
     """Return the localized (title, description) pair for an entity type."""
-    return _entity_hints()[entity_type]
+    entry = get_entity_type(entity_type)
+    return _entity_hint_content()[entry.hint_key]
 
 
 def fight_hint_text():

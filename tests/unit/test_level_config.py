@@ -148,6 +148,11 @@ def test_duplicate_entity_types_allowed(tmp_path):
             VALID_YAML.replace("      - type: flower\n", "      - type: ''\n"),
             "'type' must be a non-empty string",
         ),
+        # entity type not in the entity registry
+        (
+            VALID_YAML.replace("      - type: flower\n", "      - type: ghost\n"),
+            "unknown entity type 'ghost'",
+        ),
         # missing required key (distance)
         (
             VALID_YAML.replace("    distance: 1000\n", ""),
@@ -192,6 +197,7 @@ def test_duplicate_entity_types_allowed(tmp_path):
         "missing_entities",
         "empty_entities_list",
         "empty_type",
+        "unknown_entity_type",
         "missing_required_key",
         "wrong_type",
         "unknown_sprite",

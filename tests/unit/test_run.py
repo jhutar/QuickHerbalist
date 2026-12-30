@@ -7,6 +7,7 @@ import pytest
 from quick_herbalist.core.level_config import EntityDefinition, LevelDefinition
 from quick_herbalist.potions import Recipe
 from quick_herbalist.run import (
+    ENTITY_REGISTRY,
     ENTITY_TYPES,
     HINT_TRIGGER_DEPTH,
     SPAWN_POSITION_RETRIES,
@@ -220,8 +221,12 @@ def test_entity_type_fields(entity_cls, size, magnetic):
 
 
 def test_registry_types_match_keys():
-    """Registry covers shipped types and each class TYPE matches its key."""
-    assert {"flower", "stone", "rock", "spider", "hill"} <= set(ENTITY_TYPES)
+    """Registry covers shipped types and each entry matches its key and class."""
+    assert {"flower", "stone", "rock", "spider", "hill"} <= set(ENTITY_REGISTRY)
+    assert {entry.entity_cls.TYPE for entry in ENTITY_REGISTRY.values()} == set(ENTITY_REGISTRY)
+    for key, entry in ENTITY_REGISTRY.items():
+        assert entry.name == key
+        assert entry.hint_key
     assert {cls.TYPE for cls in ENTITY_TYPES.values()} == set(ENTITY_TYPES)
 
 
