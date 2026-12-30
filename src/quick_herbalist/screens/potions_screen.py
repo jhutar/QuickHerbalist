@@ -10,7 +10,7 @@ from kivy.uix.label import Label
 
 from quick_herbalist.core.config_parser import get_asset_path
 from quick_herbalist.localization import _
-from quick_herbalist.potions import match_recipe
+from quick_herbalist.potions import BrewOutcome
 from quick_herbalist.profiles import ProfileError
 from quick_herbalist.screens.base import KeyboardScreen, load_screen_kv
 from quick_herbalist.screens.potions_hint import (
@@ -287,19 +287,15 @@ class PotionsScreen(KeyboardScreen):
         self._refresh()
 
     def _on_brew(self):
-        """Mix the cauldron: brew the matching recipe or waste the ingredients."""
+        """Mix the cauldron and show the brew result."""
         app = App.get_running_app()
-        contents = app.profile_manager.get_cauldron()
-        if not contents:
+        result = app.profile_manager.brew(getattr(app, "recipes", []))
+        if result.outcome is BrewOutcome.EMPTY:
             self._show_message(_("Cauldron is empty"), ok=False)
-            return
-        recipe = match_recipe(contents, getattr(app, "recipes", []))
-        app.profile_manager.clear_cauldron()
-        if recipe is None:
+        elif result.outcome is BrewOutcome.WASTED:
             self._show_message(_("Ingredients wasted"), ok=False)
         else:
-            app.profile_manager.add_potion(recipe.id)
-            self._show_message(_("Brewed: ") + _(recipe.name_key), ok=True)
+            self._show_message(_("Brewed: ") + _(result.recipe.name_key), ok=True)
         self._refresh()
 
     def _on_potion_clicked(self, potion_id):

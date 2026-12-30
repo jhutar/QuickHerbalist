@@ -16,7 +16,7 @@ from quick_herbalist.fight import (
     FIGHT_POWER_STEP,
     FIGHT_REACH_STEP,
 )
-from quick_herbalist.potions import RUN_SLOT_COUNT
+from quick_herbalist.potions import RUN_SLOT_COUNT, BrewOutcome, BrewResult, match_recipe
 from quick_herbalist.profile_store import ProfileStore, ProfileStoreError
 
 logger = logging.getLogger(__name__)
@@ -476,6 +476,22 @@ class ProfileManager:
         self._require_active()
         self.characters[self.active_character_name]["cauldron"] = {}
         self.save_config()
+
+    def brew(self, recipes):
+        """Match the cauldron against recipes, mutate once, save once, return outcome."""
+        self._require_active()
+        char = self.characters[self.active_character_name]
+        contents = char.get("cauldron", {})
+        if not contents:
+            return BrewResult(BrewOutcome.EMPTY)
+        recipe = match_recipe(contents, recipes)
+        char["cauldron"] = {}
+        if recipe is not None:
+            self._add_potion(recipe.id)
+        self.save_config()
+        if recipe is None:
+            return BrewResult(BrewOutcome.WASTED)
+        return BrewResult(BrewOutcome.BREWED, recipe)
 
     def get_run_loadout(self):
         """Return the RUN_SLOT_COUNT-slot next-run loadout as a list of potion ids or None."""

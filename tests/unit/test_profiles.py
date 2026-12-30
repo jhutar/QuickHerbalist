@@ -3,6 +3,7 @@ import os
 import pytest
 import yaml
 
+from quick_herbalist.potions import BrewOutcome, Recipe
 from quick_herbalist.profile_store import YamlProfileStore
 from quick_herbalist.profiles import ProfileError, ProfileErrorCode, ProfileManager
 
@@ -698,6 +699,75 @@ def test_potions_hint_seen_round_trip_and_respects_hints_setting(temp_config_dir
 
     pm2.create_character("no_hints", show_hints=False)
     assert pm2.should_show_potions_hint() is False
+
+
+def _brew_recipe():
+    """Build the recipe used by brew tests."""
+    return Recipe(
+        id="potion_magnetism",
+        name_key="potion_magnetism_name",
+        description_key="potion_magnetism_description",
+        ingredients={"dandelion_sprite": 2},
+        duration_seconds=30.0,
+    )
+
+
+def test_brew_matching_recipe_mutates_once_and_saves_once():
+    """A matching brew clears the cauldron, adds the potion, and saves exactly once."""
+    store = _RecordingStore()
+    pm = ProfileManager(store)
+    pm.create_character("herb")
+    pm.add_flowers("dandelion_sprite", 2)
+    pm.move_flower_to_cauldron("dandelion_sprite")
+    pm.move_flower_to_cauldron("dandelion_sprite")
+
+    store.saves.clear()
+    result = pm.brew([_brew_recipe()])
+
+    assert result.outcome is BrewOutcome.BREWED
+    assert result.recipe.id == "potion_magnetism"
+    assert pm.get_cauldron() == {}
+    assert pm.get_potions() == {"potion_magnetism": 1}
+    assert len(store.saves) == 1
+
+
+def test_brew_no_match_wastes_contents_and_saves_once():
+    """A non-empty cauldron without a match clears contents and saves exactly once."""
+    store = _RecordingStore()
+    pm = ProfileManager(store)
+    pm.create_character("herb")
+    pm.add_flowers("dandelion_sprite", 1)
+    pm.move_flower_to_cauldron("dandelion_sprite")
+
+    store.saves.clear()
+    result = pm.brew([_brew_recipe()])
+
+    assert result.outcome is BrewOutcome.WASTED
+    assert result.recipe is None
+    assert pm.get_cauldron() == {}
+    assert pm.get_potions() == {}
+    assert len(store.saves) == 1
+
+
+def test_brew_empty_cauldron_changes_nothing_and_does_not_save():
+    """An empty cauldron returns empty without mutating or saving."""
+    store = _RecordingStore()
+    pm = ProfileManager(store)
+    pm.create_character("herb")
+
+    store.saves.clear()
+    result = pm.brew([_brew_recipe()])
+
+    assert result.outcome is BrewOutcome.EMPTY
+    assert len(store.saves) == 0
+
+
+def test_brew_requires_active_character(temp_config_dir):
+    """Brewing without an active character fails fast."""
+    pm = _manager(temp_config_dir)
+    with pytest.raises(ProfileError) as exc_info:
+        pm.brew([])
+    assert exc_info.value.code is ProfileErrorCode.NO_ACTIVE_CHARACTER
 
 
 class _RecordingStore:

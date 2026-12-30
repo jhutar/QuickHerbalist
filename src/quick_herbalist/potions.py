@@ -1,5 +1,6 @@
 """Potion brewing domain: recipe loading, validation, and recipe matching."""
 
+import enum
 from dataclasses import dataclass, field
 
 import yaml
@@ -21,6 +22,22 @@ class Recipe:
     description_key: str
     ingredients: dict = field(default_factory=dict)
     duration_seconds: float = 0.0
+
+
+class BrewOutcome(enum.StrEnum):
+    """Possible results of mixing a cauldron."""
+
+    BREWED = "brewed"
+    WASTED = "wasted"
+    EMPTY = "empty"
+
+
+@dataclass(frozen=True)
+class BrewResult:
+    """Outcome of one brew operation, with the recipe when one matched."""
+
+    outcome: BrewOutcome
+    recipe: Recipe | None = None
 
 
 def _validate_positive_int(value, where) -> None:

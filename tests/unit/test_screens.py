@@ -138,7 +138,7 @@ kivy_module.clock = kivy_clock_module
 kivy_module.graphics = kivy_graphics_module
 
 # Import the code under test
-from quick_herbalist.potions import Recipe  # noqa: E402
+from quick_herbalist.potions import BrewOutcome, BrewResult, Recipe  # noqa: E402
 from quick_herbalist.screens import (  # noqa: E402
     FightScreen,
     GameMenuScreen,
@@ -477,40 +477,42 @@ def _make_sprite_mock(name):
     return sprite
 
 
-def test_potions_screen_brew_success_adds_potion():
-    """Matching cauldron contents brew the potion and clear the cauldron."""
-    app = _setup_potions_app([_recipe()], cauldron={"dandelion_sprite": 2, "bluebell_sprite": 1})
+def test_potions_screen_brew_success_shows_brewed_recipe():
+    """Brewing delegates to the one profile brew operation and shows the potion name."""
+    recipe = _recipe()
+    app = _setup_potions_app([recipe], cauldron={"dandelion_sprite": 2, "bluebell_sprite": 1})
+    app.profile_manager.brew.return_value = BrewResult(BrewOutcome.BREWED, recipe)
 
     screen = PotionsScreen()
     screen.on_pre_enter()
     screen._on_brew()
 
-    app.profile_manager.add_potion.assert_called_once_with("potion_magnetism")
-    app.profile_manager.clear_cauldron.assert_called_once_with()
+    app.profile_manager.brew.assert_called_once_with([recipe])
+    app.profile_manager.add_potion.assert_not_called()
+    app.profile_manager.clear_cauldron.assert_not_called()
     assert screen.ids.message_lbl.text == "Brewed: potion_magnetism_name"
 
 
 @pytest.mark.parametrize(
-    ("cauldron", "clears_cauldron", "message"),
+    ("outcome", "message"),
     [
-        ({"dandelion_sprite": 3}, True, "Ingredients wasted"),  # no recipe match
-        (None, False, "Cauldron is empty"),  # empty cauldron
+        (BrewOutcome.WASTED, "Ingredients wasted"),
+        (BrewOutcome.EMPTY, "Cauldron is empty"),
     ],
     ids=["no_match", "empty_cauldron"],
 )
-def test_potions_screen_brew_failure_outcomes(cauldron, clears_cauldron, message):
-    """Brewing without a matching non-empty cauldron never adds a potion."""
-    app = _setup_potions_app([_recipe()], cauldron=cauldron)
+def test_potions_screen_brew_failure_outcomes(outcome, message):
+    """Brewing reports wasted or empty outcomes without touching old profile calls."""
+    app = _setup_potions_app([_recipe()])
+    app.profile_manager.brew.return_value = BrewResult(outcome)
 
     screen = PotionsScreen()
     screen.on_pre_enter()
     screen._on_brew()
 
+    app.profile_manager.brew.assert_called_once_with([_recipe()])
     app.profile_manager.add_potion.assert_not_called()
-    if clears_cauldron:
-        app.profile_manager.clear_cauldron.assert_called_once_with()
-    else:
-        app.profile_manager.clear_cauldron.assert_not_called()
+    app.profile_manager.clear_cauldron.assert_not_called()
     assert screen.ids.message_lbl.text == message
 
 
