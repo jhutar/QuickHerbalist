@@ -1511,6 +1511,28 @@ def test_greenhouse_inventory_drop_uses_greenhouse_local_coordinates():
     chip.drop_handler(touch)
 
     assert screen._placements == [{"sprite": "dandelion_sprite", "x": 150.0, "y": 100.0}]
+    widget = screen._flower_widgets[id(screen._placements[0])]
+    assert widget.pos == (50 + 150 - 32, 30 + 100 - 32)
+    assert widget.flower_sprite.pos == widget.pos
+
+
+def test_greenhouse_flower_widgets_follow_area_offset_when_it_moves():
+    """Saved flower widgets re-align when the greenhouse rectangle position changes."""
+    _setup_greenhouse_app(
+        inventory={},
+        greenhouse=[{"sprite": "bluebell_sprite", "x": 100.0, "y": 150.0}],
+    )
+
+    screen = _make_greenhouse_screen()
+    screen.on_pre_enter()
+    screen.ids.greenhouse_area.x = 120
+    screen.ids.greenhouse_area.y = 40
+    screen._sync_flower_widget_positions()
+
+    placement = screen._placements[0]
+    widget = screen._flower_widgets[id(placement)]
+    assert widget.pos == (120 + 100 - 32, 40 + 150 - 32)
+    assert widget.flower_sprite.pos == widget.pos
 
 
 def test_greenhouse_click_on_placed_flower_returns_it_to_inventory():

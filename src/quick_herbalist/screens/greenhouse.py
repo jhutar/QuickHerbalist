@@ -37,6 +37,9 @@ class GreenhouseScreen(KeyboardScreen):
         self._chips = {}
         self._empty_label = None
         self._flower_widgets = {}
+        if not getattr(self, "_area_pos_bound", False):
+            self.ids.greenhouse_area.bind(pos=self._on_greenhouse_area_moved)
+            self._area_pos_bound = True
         self._render_inventory()
         self._render_greenhouse()
 
@@ -69,6 +72,23 @@ class GreenhouseScreen(KeyboardScreen):
             self._add_chip(sprite_name, count)
         if not self._chips:
             self._show_empty_inventory()
+
+    def _on_greenhouse_area_moved(self, *args):
+        """Keep flower widgets aligned when the greenhouse rectangle moves."""
+        self._sync_flower_widget_positions()
+
+    def _sync_flower_widget_positions(self):
+        """Place every flower widget at its stored local position plus area offset."""
+        for placement in self._placements:
+            widget = self._flower_widgets.get(id(placement))
+            if widget is not None:
+                self._position_flower_widget(widget, placement["x"], placement["y"])
+
+    def _position_flower_widget(self, widget, x, y):
+        """Move a flower widget and its sprite to a greenhouse-local center point."""
+        area = self.ids.greenhouse_area
+        widget.pos = (area.x + x - HALF_FLOWER, area.y + y - HALF_FLOWER)
+        widget.flower_sprite.pos = widget.pos
 
     def _render_greenhouse(self):
         """Rebuild flower widgets inside the greenhouse in Y stacking order."""
@@ -144,7 +164,6 @@ class GreenhouseScreen(KeyboardScreen):
         widget = Draggable(size=(FLOWER_SIZE, FLOWER_SIZE))
         widget.size = (FLOWER_SIZE, FLOWER_SIZE)
         widget.size_hint = (None, None)
-        widget.pos = (x - HALF_FLOWER, y - HALF_FLOWER)
         widget.hide_on_drag = True
         widget.drag_proxy_size = FLOWER_SIZE
         widget.drop_target = self.ids.greenhouse_area
@@ -156,10 +175,10 @@ class GreenhouseScreen(KeyboardScreen):
         sprite = app.sprite_manager.get(placement["sprite"])
         sprite.size_hint = (None, None)
         sprite.size = (FLOWER_SIZE, FLOWER_SIZE)
-        sprite.pos = widget.pos
         widget.flower_sprite = sprite
         widget.add_widget(sprite)
         widget.drag_image_source = sprite.frames_data[0].path
+        self._position_flower_widget(widget, x, y)
         return widget
 
     def _local_drop_position(self, touch):
@@ -192,8 +211,7 @@ class GreenhouseScreen(KeyboardScreen):
         placement["y"] = y
         widget = self._flower_widgets.get(id(placement))
         if widget is not None:
-            widget.pos = (x - HALF_FLOWER, y - HALF_FLOWER)
-            widget.flower_sprite.pos = widget.pos
+            self._position_flower_widget(widget, x, y)
         self._reorder_greenhouse()
         self._dirty = True
 
