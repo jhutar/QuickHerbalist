@@ -156,7 +156,8 @@ class GreenhouseScreen(KeyboardScreen):
         sprite = app.sprite_manager.get(placement["sprite"])
         sprite.size_hint = (None, None)
         sprite.size = (FLOWER_SIZE, FLOWER_SIZE)
-        sprite.pos = (0, 0)
+        sprite.pos = widget.pos
+        widget.flower_sprite = sprite
         widget.add_widget(sprite)
         widget.drag_image_source = sprite.frames_data[0].path
         return widget
@@ -192,6 +193,7 @@ class GreenhouseScreen(KeyboardScreen):
         widget = self._flower_widgets.get(id(placement))
         if widget is not None:
             widget.pos = (x - HALF_FLOWER, y - HALF_FLOWER)
+            widget.flower_sprite.pos = widget.pos
         self._reorder_greenhouse()
         self._dirty = True
 

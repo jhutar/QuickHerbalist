@@ -1490,6 +1490,7 @@ def test_greenhouse_inventory_drop_places_clamped_flower():
     assert screen._dirty is True
     widget = screen._flower_widgets[id(placement)]
     assert widget.pos == (588 - 32, 418 - 32)
+    assert widget.flower_sprite.pos == widget.pos
     assert widget.drop_target is screen.ids.greenhouse_area
     assert screen.ids.inventory_strip.add_widget.call_args_list[-1].args[0] is (screen._empty_label)
 
@@ -1577,6 +1578,7 @@ def test_greenhouse_inner_drop_moves_flower_and_reorders_by_y():
 
     assert placements[0] == {"sprite": "dandelion_sprite", "x": 150.0, "y": 400.0}
     assert first_widget.pos == (150 - 32, 400 - 32)
+    assert first_widget.flower_sprite.pos == first_widget.pos
     added_after = [c.args[0] for c in screen.ids.greenhouse_area.add_widget.call_args_list]
     assert added_after == [first_widget, second_widget]
 
