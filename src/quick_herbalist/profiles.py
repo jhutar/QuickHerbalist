@@ -16,6 +16,7 @@ from quick_herbalist.fight import (
     FIGHT_POWER_STEP,
     FIGHT_REACH_STEP,
 )
+from quick_herbalist.greenhouse import is_valid_position, sanitize_placements
 from quick_herbalist.potions import RUN_SLOT_COUNT, BrewOutcome, BrewResult, match_recipe
 from quick_herbalist.profile_store import ProfileStore, ProfileStoreError
 
@@ -56,6 +57,7 @@ class ProfileErrorCode(enum.StrEnum):
     RUN_SLOT_EMPTY = "RUN_SLOT_EMPTY"
     NOT_ENOUGH_FLOWERS = "NOT_ENOUGH_FLOWERS"
     NOT_IN_CAULDRON = "NOT_IN_CAULDRON"
+    INVALID_POSITION = "INVALID_POSITION"
 
 
 class ProfileError(ValueError):
@@ -138,6 +140,7 @@ class ProfileManager:
                 continue
             char.setdefault("potions", {})
             char.setdefault("cauldron", {})
+            char["greenhouse"] = sanitize_placements(char.get("greenhouse"))
             char.setdefault("seen_entities", [])
             char.setdefault("show_hints", True)
             char.setdefault("seen_fight_hint", False)
@@ -194,6 +197,7 @@ class ProfileManager:
             "potions": {},
             "run_loadout": [None] * RUN_SLOT_COUNT,
             "cauldron": {},
+            "greenhouse": [],
             "seen_entities": [],
             "show_hints": bool(show_hints),
             "seen_fight_hint": False,
@@ -419,6 +423,72 @@ class ProfileManager:
         """Remove potions of the given type; fail fast when not enough are held."""
         self._consume_potion(potion_id, count)
         self.save_config()
+
+    def get_greenhouse(self):
+        """Return the active character's greenhouse placements as a list."""
+        char = self.active_character
+        if char is None:
+            return []
+        return copy.deepcopy(char.get("greenhouse", []))
+
+    def apply_greenhouse_state(self, inventory, placements):
+        """Validate and replace the inventory and greenhouse in one save."""
+        self._require_active()
+        normalized_inventory = self._validate_greenhouse_inventory(inventory)
+        normalized_placements = self._validate_greenhouse_placements(placements)
+        char = self.characters[self.active_character_name]
+        char["inventory"] = normalized_inventory
+        char["greenhouse"] = normalized_placements
+        self.save_config()
+
+    def _validate_greenhouse_inventory(self, inventory):
+        """Validate an inventory dict and return a cleaned copy without zero counts."""
+        if not isinstance(inventory, dict):
+            raise ProfileError(ProfileErrorCode.INVALID_SPRITE_NAME, "inventory must be a dict.")
+        normalized = {}
+        for sprite_name, count in inventory.items():
+            if not isinstance(sprite_name, str) or not sprite_name:
+                raise ProfileError(
+                    ProfileErrorCode.INVALID_SPRITE_NAME,
+                    "Inventory keys must be non-empty strings.",
+                )
+            if not isinstance(count, int) or isinstance(count, bool) or count < 0:
+                raise ProfileError(
+                    ProfileErrorCode.INVALID_FLOWER_COUNT,
+                    "Inventory counts must be non-negative integers.",
+                )
+            if count > 0:
+                normalized[sprite_name] = count
+        return normalized
+
+    def _validate_greenhouse_placements(self, placements):
+        """Validate placement dicts and return a cleaned copy."""
+        if not isinstance(placements, list):
+            raise ProfileError(
+                ProfileErrorCode.INVALID_POSITION, "Greenhouse placements must be a list."
+            )
+        normalized = []
+        for entry in placements:
+            if not isinstance(entry, dict):
+                raise ProfileError(
+                    ProfileErrorCode.INVALID_POSITION,
+                    "Each greenhouse placement must be a dict.",
+                )
+            sprite_name = entry.get("sprite")
+            if not isinstance(sprite_name, str) or not sprite_name:
+                raise ProfileError(
+                    ProfileErrorCode.INVALID_SPRITE_NAME,
+                    "Greenhouse placement needs a non-empty sprite name.",
+                )
+            x = entry.get("x")
+            y = entry.get("y")
+            if not is_valid_position(x, y):
+                raise ProfileError(
+                    ProfileErrorCode.INVALID_POSITION,
+                    f"Invalid greenhouse position ({x!r}, {y!r}) for '{sprite_name}'.",
+                )
+            normalized.append({"sprite": sprite_name, "x": float(x), "y": float(y)})
+        return normalized
 
     def get_cauldron(self):
         """Return the active character's cauldron contents as a dict."""

@@ -137,6 +137,9 @@ msgstr "Další úroveň"
 msgid "No Active Character"
 msgstr "Žádná aktivní postava"
 
+msgid "No flowers"
+msgstr "Žádné květiny"
+
 msgid "No potions yet"
 msgstr "Zatím žádné lektvary"
 
@@ -151,9 +154,6 @@ msgstr "Pauza: Esc"
 
 msgid "Paused"
 msgstr "Pauza"
-
-msgid "Placeholder Screen: Future greenhouse system will be here!"
-msgstr "Zástavní obrazovka: Zde bude budoucí systém skleníku!"
 
 msgid "Play Again"
 msgstr "Hrát znovu"

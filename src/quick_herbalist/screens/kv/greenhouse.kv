@@ -7,19 +7,49 @@
             size: self.size
     BoxLayout:
         orientation: 'vertical'
-        padding: 50
-        spacing: 20
+        padding: 12
+        spacing: 6
         Label:
             id: title
-            font_size: 40
+            font_size: 30
             color: 1, 1, 1, 1
-        Label:
-            id: desc
-            font_size: 24
-            color: 0.7, 0.7, 0.7, 1
+            size_hint_y: None
+            height: 38
+        BoxLayout:
+            orientation: 'horizontal'
+            spacing: 10
+            size_hint_y: 1
+            BoxLayout:
+                id: inventory_strip
+                orientation: 'vertical'
+                spacing: 6
+                size_hint: (None, 1)
+                width: 130
+                padding: 4
+            FloatLayout:
+                id: greenhouse_holder
+                size_hint_x: 1
+                FloatLayout:
+                    id: greenhouse_area
+                    size: 620, 450
+                    size_hint: (None, None)
+                    pos_hint: {'center_x': 0.5, 'center_y': 0.5}
+                    canvas.before:
+                        Color:
+                            rgba: 0.08, 0.2, 0.1, 1
+                        Rectangle:
+                            pos: self.pos
+                            size: self.size
+                        Color:
+                            rgba: 0.85, 0.95, 0.85, 1
+                        Line:
+                            rectangle: (*self.pos, *self.size)
+                            width: 2
         Button:
             id: back_btn
-            size_hint: (0.4, 0.15)
+            size_hint: (0.3, None)
+            height: 40
             pos_hint: {'center_x': 0.5}
-            font_size: 20
+            font_size: 16
             on_release: root.on_back()
+</GreenhouseScreen>

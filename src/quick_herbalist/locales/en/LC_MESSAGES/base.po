@@ -137,6 +137,9 @@ msgstr "Next Level"
 msgid "No Active Character"
 msgstr "No Active Character"
 
+msgid "No flowers"
+msgstr "No flowers"
+
 msgid "No potions yet"
 msgstr "No potions yet"
 
@@ -151,9 +154,6 @@ msgstr "Pause: Esc"
 
 msgid "Paused"
 msgstr "Paused"
-
-msgid "Placeholder Screen: Future greenhouse system will be here!"
-msgstr "Placeholder Screen: Future greenhouse system will be here!"
 
 msgid "Play Again"
 msgstr "Play Again"

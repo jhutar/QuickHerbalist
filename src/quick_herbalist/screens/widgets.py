@@ -15,6 +15,8 @@ class Draggable(FloatLayout):
     Set drop_target, drop_handler, click_handler and drag_image_source before
     use. A drop fires when the touch ends over drop_target after a real move;
     a click fires when the touch ends on the widget without moving.
+    drag_end_handler(touch, dropped) fires after every real drag when set.
+    hide_on_drag hides the widget while its drag proxy is moving.
     """
 
     def __init__(self, **kwargs):
@@ -23,7 +25,10 @@ class Draggable(FloatLayout):
         self.drop_target = None
         self.drop_handler = None
         self.click_handler = None
+        self.drag_end_handler = None
         self.drag_image_source = None
+        self.hide_on_drag = False
+        self.drag_proxy_size = 48
 
     def on_touch_down(self, touch):
         """Start a drag when the touch lands on this widget."""
@@ -32,7 +37,7 @@ class Draggable(FloatLayout):
             touch.ud["qh_moved"] = False
             if self.drag_image_source is not None:
                 proxy = Image(source=self.drag_image_source)
-                proxy.size = (48, 48)
+                proxy.size = (self.drag_proxy_size, self.drag_proxy_size)
                 proxy.center = (touch.x, touch.y)
                 self.get_root_window().add_widget(proxy)
                 touch.ud["qh_proxy"] = proxy
@@ -43,6 +48,8 @@ class Draggable(FloatLayout):
         """Move the drag proxy while the touch is held."""
         if touch.ud.get("qh_drag") is self:
             if abs(touch.x - touch.sx) + abs(touch.y - touch.sy) > 15:
+                if self.hide_on_drag and not touch.ud["qh_moved"]:
+                    self.opacity = 0
                 touch.ud["qh_moved"] = True
             if "qh_proxy" in touch.ud:
                 touch.ud["qh_proxy"].center = (touch.x, touch.y)
@@ -56,14 +63,17 @@ class Draggable(FloatLayout):
             proxy = touch.ud.pop("qh_proxy", None)
             if proxy is not None:
                 self.get_root_window().remove_widget(proxy)
-            if (
-                moved
-                and self.drop_target is not None
-                and self.drop_target.collide_point(*touch.pos)
-            ):
-                if self.drop_handler is not None:
+            if self.hide_on_drag and moved:
+                self.opacity = 1
+            if moved:
+                dropped = self.drop_target is not None and self.drop_target.collide_point(
+                    *touch.pos
+                )
+                if dropped and self.drop_handler is not None:
                     self.drop_handler(touch)
-            elif not moved and self.click_handler is not None:
+                if self.drag_end_handler is not None:
+                    self.drag_end_handler(touch, dropped)
+            elif self.click_handler is not None:
                 self.click_handler()
             return True
         return super().on_touch_up(touch)

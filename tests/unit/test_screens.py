@@ -113,6 +113,15 @@ class RealWidget:
     def collide_point(self, x, y):
         return False
 
+    def on_touch_down(self, touch):
+        return False
+
+    def on_touch_move(self, touch):
+        return False
+
+    def on_touch_up(self, touch):
+        return False
+
 
 kivy_uix_widget_module.Widget = RealWidget
 kivy_uix_floatlayout_module.FloatLayout = RealWidget
@@ -1388,3 +1397,316 @@ def test_game_won_sprite_keeps_frame_aspect_ratio():
     assert kivy_boxlayout_module.BoxLayout.call_args.kwargs["height"] == 64
     assert sprite.size_hint == (None, None)
     assert sprite.size == (64, 64)
+
+
+def _setup_greenhouse_app(inventory=None, greenhouse=None, known=None):
+    """Build a fake running app wired for the greenhouse screen."""
+    from quick_herbalist.greenhouse import FLOWER_SIZE  # noqa: F401
+
+    app = _make_app()
+    pm = app.profile_manager
+    inventory = inventory if inventory is not None else {}
+    greenhouse = greenhouse if greenhouse is not None else []
+    pm.get_inventory.return_value = inventory
+    pm.get_greenhouse.return_value = greenhouse
+    if known is None:
+        known = set(inventory) | {
+            entry["sprite"]
+            for entry in greenhouse
+            if isinstance(entry, dict) and isinstance(entry.get("sprite"), str)
+        }
+    app.sprite_manager.names.return_value = known
+    app.sprite_manager.get.side_effect = _make_sprite_mock
+    return app
+
+
+def _make_greenhouse_screen():
+    """Build a greenhouse screen with greenhouse-local coordinates at the origin."""
+    screen = GreenhouseScreen()
+    screen.ids.greenhouse_area.x = 0
+    screen.ids.greenhouse_area.y = 0
+    return screen
+
+
+def test_greenhouse_renders_inventory_chips_and_placed_flowers():
+    """Inventory chips are draggable; placed flowers use animated sprites."""
+    from quick_herbalist.core.config_parser import get_asset_path
+    from quick_herbalist.greenhouse import FLOWER_SIZE
+
+    kivy_uix_label_module.Label.reset_mock()
+    app = _setup_greenhouse_app(
+        inventory={"dandelion_sprite": 2},
+        greenhouse=[{"sprite": "bluebell_sprite", "x": 100.0, "y": 150.0}],
+    )
+
+    screen = _make_greenhouse_screen()
+    screen.on_pre_enter()
+
+    chips = [c.args[0] for c in screen.ids.inventory_strip.add_widget.call_args_list]
+    assert len(chips) == 1
+    assert chips[0].click_handler is None
+    assert chips[0].drop_target is screen.ids.greenhouse_area
+    assert chips[0].drag_proxy_size == FLOWER_SIZE
+    assert chips[0].drag_image_source == get_asset_path("dandelion_sprite.png")
+    texts = [c.kwargs.get("text") for c in kivy_uix_label_module.Label.call_args_list]
+    assert "Dandelion (2x)" in texts
+    assert app.sprite_manager.get.call_args_list == [
+        call("dandelion_sprite"),
+        call("bluebell_sprite"),
+    ]
+    assert screen.ids.greenhouse_area.add_widget.call_count == 1
+
+
+def test_greenhouse_empty_inventory_shows_no_flowers_label():
+    """An empty inventory shows the translated placeholder label."""
+    kivy_uix_label_module.Label.reset_mock()
+    _setup_greenhouse_app(inventory={})
+
+    screen = _make_greenhouse_screen()
+    screen.on_pre_enter()
+
+    added = [c.args[0] for c in screen.ids.inventory_strip.add_widget.call_args_list]
+    assert added == [screen._empty_label]
+    texts = [c.kwargs.get("text") for c in kivy_uix_label_module.Label.call_args_list]
+    assert "No flowers" in texts
+
+
+def test_greenhouse_inventory_drop_places_clamped_flower():
+    """Dropping an inventory chip places the flower and consumes one unit."""
+    _setup_greenhouse_app(inventory={"dandelion_sprite": 1})
+
+    screen = _make_greenhouse_screen()
+    screen.on_pre_enter()
+    chip = screen.ids.inventory_strip.add_widget.call_args_list[0].args[0]
+
+    touch = MagicMock()
+    touch.x = 1000
+    touch.y = 1000
+    chip.drop_handler(touch)
+
+    placement = screen._placements[0]
+    assert placement == {"sprite": "dandelion_sprite", "x": 588.0, "y": 418.0}
+    assert screen._inventory == {}
+    assert screen._dirty is True
+    widget = screen._flower_widgets[id(placement)]
+    assert widget.pos == (588 - 32, 418 - 32)
+    assert widget.drop_target is screen.ids.greenhouse_area
+    assert screen.ids.inventory_strip.add_widget.call_args_list[-1].args[0] is (screen._empty_label)
+
+
+def test_greenhouse_inventory_drop_uses_greenhouse_local_coordinates():
+    """Drop coordinates are converted from window space into greenhouse space."""
+    _setup_greenhouse_app(inventory={"dandelion_sprite": 1})
+
+    screen = _make_greenhouse_screen()
+    screen.ids.greenhouse_area.x = 50
+    screen.ids.greenhouse_area.y = 30
+    screen.on_pre_enter()
+    chip = screen.ids.inventory_strip.add_widget.call_args_list[0].args[0]
+
+    touch = MagicMock()
+    touch.x = 200
+    touch.y = 130
+    chip.drop_handler(touch)
+
+    assert screen._placements == [{"sprite": "dandelion_sprite", "x": 150.0, "y": 100.0}]
+
+
+def test_greenhouse_click_on_placed_flower_returns_it_to_inventory():
+    """Clicking a placed flower removes it and restores the inventory count."""
+    _setup_greenhouse_app(
+        inventory={},
+        greenhouse=[{"sprite": "bluebell_sprite", "x": 100.0, "y": 150.0}],
+    )
+
+    screen = _make_greenhouse_screen()
+    screen.on_pre_enter()
+    placement = screen._placements[0]
+    widget = screen._flower_widgets[id(placement)]
+
+    widget.click_handler()
+
+    assert screen._placements == []
+    assert screen._inventory == {"bluebell_sprite": 1}
+    assert screen._dirty is True
+    screen.ids.greenhouse_area.remove_widget.assert_any_call(widget)
+    added = [c.args[0] for c in screen.ids.inventory_strip.add_widget.call_args_list]
+    assert added[-1] is screen._chips["bluebell_sprite"]["widget"]
+
+
+def test_greenhouse_drop_outside_removes_placed_flower():
+    """Dragging a placed flower outside the rectangle returns it to inventory."""
+    _setup_greenhouse_app(
+        inventory={},
+        greenhouse=[{"sprite": "bluebell_sprite", "x": 100.0, "y": 150.0}],
+    )
+
+    screen = _make_greenhouse_screen()
+    screen.on_pre_enter()
+    placement = screen._placements[0]
+    widget = screen._flower_widgets[id(placement)]
+
+    widget.drag_end_handler(MagicMock(), False)
+
+    assert screen._placements == []
+    assert screen._inventory == {"bluebell_sprite": 1}
+    assert screen._dirty is True
+
+
+def test_greenhouse_inner_drop_moves_flower_and_reorders_by_y():
+    """Moving a flower updates its position and keeps lower Y flowers on top."""
+    placements = [
+        {"sprite": "dandelion_sprite", "x": 100.0, "y": 100.0},
+        {"sprite": "bluebell_sprite", "x": 200.0, "y": 300.0},
+    ]
+    _setup_greenhouse_app(inventory={}, greenhouse=placements)
+
+    screen = _make_greenhouse_screen()
+    screen.on_pre_enter()
+    placements = screen._placements
+    first_widget = screen._flower_widgets[id(placements[0])]
+    second_widget = screen._flower_widgets[id(placements[1])]
+    added_initial = [c.args[0] for c in screen.ids.greenhouse_area.add_widget.call_args_list]
+    assert added_initial == [second_widget, first_widget]
+
+    screen.ids.greenhouse_area.add_widget.reset_mock()
+    touch = MagicMock()
+    touch.x = 150
+    touch.y = 400
+    first_widget.drop_handler(touch)
+
+    assert placements[0] == {"sprite": "dandelion_sprite", "x": 150.0, "y": 400.0}
+    assert first_widget.pos == (150 - 32, 400 - 32)
+    added_after = [c.args[0] for c in screen.ids.greenhouse_area.add_widget.call_args_list]
+    assert added_after == [first_widget, second_widget]
+
+
+def test_greenhouse_equal_y_keeps_saved_order():
+    """Two flowers with equal Y draw in saved order, later saved on top."""
+    placements = [
+        {"sprite": "dandelion_sprite", "x": 100.0, "y": 200.0},
+        {"sprite": "bluebell_sprite", "x": 200.0, "y": 200.0},
+    ]
+    _setup_greenhouse_app(inventory={}, greenhouse=placements)
+
+    screen = _make_greenhouse_screen()
+    screen.on_pre_enter()
+
+    placements = screen._placements
+    added = [c.args[0] for c in screen.ids.greenhouse_area.add_widget.call_args_list]
+    assert added == [
+        screen._flower_widgets[id(placements[0])],
+        screen._flower_widgets[id(placements[1])],
+    ]
+
+
+def test_greenhouse_saves_only_on_leave_when_changed():
+    """State is committed once on leaving; unchanged state is not saved."""
+    app = _setup_greenhouse_app(inventory={"dandelion_sprite": 1})
+
+    screen = _make_greenhouse_screen()
+    screen.on_pre_enter()
+    chip = screen.ids.inventory_strip.add_widget.call_args_list[0].args[0]
+    touch = MagicMock()
+    touch.x = 100
+    touch.y = 100
+    chip.drop_handler(touch)
+    app.profile_manager.apply_greenhouse_state.assert_not_called()
+
+    screen.on_leave()
+    app.profile_manager.apply_greenhouse_state.assert_called_once_with({}, screen._placements)
+    screen.on_leave()
+    assert app.profile_manager.apply_greenhouse_state.call_count == 1
+
+
+def test_greenhouse_leave_without_changes_skips_save():
+    """Simply viewing the greenhouse does not rewrite the profile."""
+    app = _setup_greenhouse_app(
+        inventory={"dandelion_sprite": 1},
+        greenhouse=[{"sprite": "bluebell_sprite", "x": 100.0, "y": 150.0}],
+    )
+
+    screen = _make_greenhouse_screen()
+    screen.on_pre_enter()
+    screen.on_leave()
+
+    app.profile_manager.apply_greenhouse_state.assert_not_called()
+
+
+def test_greenhouse_drops_unknown_sprite_and_saves_on_leave():
+    """Unknown stored greenhouse sprites are dropped with a warning and persisted."""
+    app = _setup_greenhouse_app(
+        inventory={},
+        greenhouse=[{"sprite": "legacy_flower", "x": 100.0, "y": 150.0}],
+        known=set(),
+    )
+
+    screen = _make_greenhouse_screen()
+    screen.on_pre_enter()
+
+    assert screen._placements == []
+    assert screen._dirty is True
+    screen.on_leave()
+    app.profile_manager.apply_greenhouse_state.assert_called_once_with({}, [])
+
+
+def test_draggable_hides_original_and_reports_outside_drop():
+    """Draggable hides while moving and reports a drop outside the target."""
+    from quick_herbalist.screens.widgets import Draggable
+
+    widget = Draggable()
+    widget.collide_point = lambda x, y: True
+    widget.hide_on_drag = True
+    widget.drag_image_source = "dandelion.png"
+    widget.drag_proxy_size = 64
+    widget.drop_target = MagicMock()
+    widget.drop_target.collide_point.return_value = False
+    widget.drop_handler = MagicMock()
+    widget.click_handler = MagicMock()
+    widget.drag_end_handler = MagicMock()
+    root_window = MagicMock()
+    widget.get_root_window = lambda: root_window
+    touch = types.SimpleNamespace(x=10, y=10, sx=10, sy=10, pos=(10, 10), ud={})
+
+    widget.on_touch_down(touch)
+    touch.x = 100
+    touch.y = 100
+    touch.pos = (100, 100)
+    widget.on_touch_move(touch)
+    assert widget.opacity == 0
+    widget.on_touch_up(touch)
+
+    assert widget.opacity == 1
+    root_window.remove_widget.assert_called_once()
+    widget.drop_handler.assert_not_called()
+    widget.click_handler.assert_not_called()
+    widget.drag_end_handler.assert_called_once_with(touch, False)
+
+
+def test_draggable_inside_drop_and_click_are_distinct():
+    """A moved release inside the target drops; an unmoved release clicks."""
+    from quick_herbalist.screens.widgets import Draggable
+
+    widget = Draggable()
+    widget.collide_point = lambda x, y: True
+    widget.drop_target = MagicMock()
+    widget.drop_target.collide_point.return_value = True
+    widget.drop_handler = MagicMock()
+    widget.click_handler = MagicMock()
+    widget.drag_end_handler = MagicMock()
+    widget.get_root_window = lambda: MagicMock()
+    touch = types.SimpleNamespace(x=10, y=10, sx=10, sy=10, pos=(10, 10), ud={})
+
+    widget.on_touch_down(touch)
+    touch.x = 100
+    touch.y = 100
+    touch.pos = (100, 100)
+    widget.on_touch_move(touch)
+    widget.on_touch_up(touch)
+    widget.drop_handler.assert_called_once_with(touch)
+    widget.drag_end_handler.assert_called_once_with(touch, True)
+    widget.click_handler.assert_not_called()
+
+    widget.on_touch_down(touch)
+    widget.on_touch_up(touch)
+    widget.click_handler.assert_called_once_with()

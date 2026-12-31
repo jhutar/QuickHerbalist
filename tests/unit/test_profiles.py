@@ -902,3 +902,89 @@ def test_record_fight_win_requires_active_character(temp_config_dir):
     with pytest.raises(ProfileError) as exc:
         pm.record_fight_win()
     assert exc.value.code == ProfileErrorCode.NO_ACTIVE_CHARACTER
+
+
+def test_new_character_has_empty_greenhouse(temp_config_dir):
+    """New characters start with an empty greenhouse list."""
+    pm = _manager(temp_config_dir)
+    pm.create_character("herb")
+    assert pm.characters["herb"]["greenhouse"] == []
+    assert pm.get_greenhouse() == []
+
+
+def test_old_save_without_greenhouse_migrates_to_empty_list(temp_config_dir):
+    """Old saves without a greenhouse key gain an empty greenhouse on load."""
+    pm = _manager(temp_config_dir)
+    pm.create_character("herb")
+    del pm.characters["herb"]["greenhouse"]
+    pm.save_config()
+
+    pm2 = _manager(temp_config_dir)
+    pm2.select_character("herb")
+
+    assert pm2.get_greenhouse() == []
+
+
+def test_corrupt_greenhouse_entries_are_sanitized_on_load(temp_config_dir):
+    """Bad coords center the flower; malformed entries are dropped on load."""
+    from quick_herbalist.greenhouse import center_position
+
+    pm = _manager(temp_config_dir)
+    pm.create_character("herb")
+    pm.characters["herb"]["greenhouse"] = [
+        {"sprite": "dandelion_sprite", "x": -50, "y": 100},
+        "bad-entry",
+        {"sprite": "bluebell_sprite", "x": 120, "y": 140},
+    ]
+    pm.save_config()
+
+    pm2 = _manager(temp_config_dir)
+    pm2.select_character("herb")
+
+    center = center_position()
+    assert pm2.get_greenhouse() == [
+        {"sprite": "dandelion_sprite", "x": center[0], "y": center[1]},
+        {"sprite": "bluebell_sprite", "x": 120.0, "y": 140.0},
+    ]
+
+
+def test_apply_greenhouse_state_saves_once_and_roundtrips(temp_config_dir):
+    """Applying inventory and placements persists both in one save."""
+    pm = _manager(temp_config_dir)
+    pm.create_character("herb")
+    placements = [{"sprite": "dandelion_sprite", "x": 100.0, "y": 150.0}]
+
+    pm.apply_greenhouse_state({"bluebell_sprite": 2, "violet_sprite": 0}, placements)
+
+    assert pm.get_inventory() == {"bluebell_sprite": 2}
+    pm2 = _manager(temp_config_dir)
+    pm2.select_character("herb")
+    assert pm2.get_inventory() == {"bluebell_sprite": 2}
+    assert pm2.get_greenhouse() == placements
+
+
+@pytest.mark.parametrize(
+    ("inventory", "placements", "code"),
+    [
+        ({"": 1}, [], ProfileErrorCode.INVALID_SPRITE_NAME),
+        ({"dandelion_sprite": -1}, [], ProfileErrorCode.INVALID_FLOWER_COUNT),
+        ({"dandelion_sprite": True}, [], ProfileErrorCode.INVALID_FLOWER_COUNT),
+        ({}, "not-a-list", ProfileErrorCode.INVALID_POSITION),
+        ({}, [{"sprite": "", "x": 100, "y": 100}], ProfileErrorCode.INVALID_SPRITE_NAME),
+        ({}, [{"sprite": "dandelion_sprite", "x": 0, "y": 100}], ProfileErrorCode.INVALID_POSITION),
+    ],
+)
+def test_apply_greenhouse_state_rejects_bad_state_without_saving(
+    temp_config_dir, inventory, placements, code
+):
+    """Invalid inventory or placements raise the matching profile error code."""
+    pm = _manager(temp_config_dir)
+    pm.create_character("herb")
+    store = _RecordingStore()
+    pm._store = store
+
+    with pytest.raises(ProfileError) as exc:
+        pm.apply_greenhouse_state(inventory, placements)
+
+    assert exc.value.code == code
+    assert store.saves == []
